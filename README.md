@@ -6,7 +6,7 @@
 
 按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕产出 9–15 秒竖屏成片，验收后发布。
 
-[![Version](https://img.shields.io/badge/version-2.1.2-00DCE6?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.1.3-00DCE6?style=flat-square)](VERSION)
 ![Status](https://img.shields.io/badge/status-active-2EA44F?style=flat-square)
 ![Canvas](https://img.shields.io/badge/canvas-1080%C3%971920-FFD400?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS-0078D4?style=flat-square)
@@ -34,7 +34,7 @@ News-Editor 是一个面向 Codex 与兼容 Agent 平台的新闻短视频生产
 
 ## 核心功能
 
-- **选题分级**：先过红线（无信源、改写度不足、时间错位不发），再按 S/A/B 分级，同级按账号实测的题材优先级排序。
+- **选题分级**：先过事实与时效红线，再按 S/A/B 分级；优先具体人物、反常经历、争议和已知进展，普通政策清单无紧迫更新时靠后。候选须给出拟用标题与真实封面主体。
 - **事实核验**：双来源交叉核验、四类时间留证、跨日台账占位，同事件无新增事实不重做。
 - **素材链路**：抖音原始标题精准检索与下载恢复手册；片段分为事件现场、资料画面、当事方原话三种角色。
 - **锁定版式**：标题块、实拍带、字幕块与纯图文版的坐标、字号、颜色、倾斜和滑入帧数全部写入锁定 JSON，渲染器按真实字形宽度自适应字号。

@@ -1,5 +1,5 @@
 {
-  "version": "2.1.2",
+  "version": "2.1.3",
   "status": "active",
   "_readme": "News-Editor 全部制作 FACT 的唯一机器事实源。文档只引用本文件、不复述其中的值；脚本直接读取。修改任何值只改这里。",
   "skill_update": {
@@ -137,10 +137,10 @@
     "note": "工作区固定在项目根下，与输出区物理分离"
   },
   "topic_screening": {
-    "_readme": "选题分级的唯一事实源：先过红线，再定 S/A/B，同级按 beat_priority 排序。依据、实测条均与样例见 references/topic-discovery.md。",
+    "_readme": "选题分级的唯一事实源：先过红线，再按具体人物、反常事实、进展与画面吸引力定 S/A/B，同级按 beat_priority 和事件本身的可看性排序。依据和实践见 references/topic-discovery.md。",
     "grades": {
-      "S": "当天大多数人都在关心，或直接关系到观众的钱包、日程、权益：重大民生政策与时间表、有官方结论的争议性社会事件、放假/价格/补贴/办理等实用信息、全民讨论的科技或品牌事件。当日优先制作",
-      "A": "主体、时间、进展清楚，但影响面或讨论度低一级：地方性事件、单一品牌动态、国际见闻、暖闻奇闻。择优制作，用来补题材多样性",
+      "S": "有新近事件或实质进展，人物与反常处、争议或结果具体，能形成可信且有画面感的故事，或重大新变化直接影响大量观众；有可核来源和可行素材，当日优先。是否全国性、是否有官方结论本身不自动决定等级",
+      "A": "主体和时间清楚，有一定兴趣、讨论或实用价值，但人物冲突、反常处、事实进展或素材表现力较弱；包括紧迫性一般的政策服务信息。择优制作",
       "B": "只有情绪或标题、无可核信源、无新增事实、与账号受众无关、素材不可做或风险过高。默认不做"
     },
     "per_run": {
@@ -154,21 +154,22 @@
     "beat_priority": [
       "people_emotion_story",
       "civic_livelihood",
-      "phone_digital_risk",
       "consumer_rights_food_safety",
-      "practical_schedule",
+      "international_oddity",
+      "phone_digital_risk",
       "tech_brand_event",
-      "international_oddity"
+      "practical_schedule"
     ],
     "beat_labels": {
-      "people_emotion_story": "人物故事/情感纠纷",
-      "civic_livelihood": "社会民生（工资、消费、出行、政策落地）",
+      "people_emotion_story": "具体人物、情感家庭、离奇经历与命运变化",
+      "civic_livelihood": "社会争议、现实反差与民生事件中的具体人物",
       "phone_digital_risk": "手机数码与使用风险",
       "consumer_rights_food_safety": "消费维权/食品安全",
       "practical_schedule": "放假、办理、补贴等清单型实用信息",
       "tech_brand_event": "科技产业与品牌大事件",
-      "international_oddity": "国际见闻/奇闻暖闻"
+      "international_oddity": "有可信来源和具体人物的国内外奇闻、暖闻与反常经历"
     },
+    "editorial_priority": "先过事实、时效、人物保护和可用素材红线；优先人物身份＋反常经历或争议＋已知结果/新进展，兼看热度和真实画面。旧安排仍有效不等于今日新闻；常规政策清单无紧迫更新且缺少人物故事时靠后，用户点名或重大即时影响除外。",
     "red_lines": [
       "无两个独立可核来源",
       "改写度不足（照搬单一稿件）",
