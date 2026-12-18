@@ -18,7 +18,7 @@ from production_contract import (load_timeline, sha256, text_hash, body_geometry
 from mix_timeline_audio import prominent_units
 from validate_news_video import timestamp_checks, validate_timeline_schema, automatic_qa_frames, main as validate_main
 from render_news_brief import (geometry, still_motion_filter, draw_text, text_layer, shear, fitted, slide_frames, ease_out,
-                               colour_chain)
+                               colour_chain, background_filter)
 from smoke_test_brief_pipeline import stage_tools
 from PIL import Image, ImageFont
 import minimax_tts
@@ -65,6 +65,23 @@ def write_wav(path: Path, seconds: float = 2.5) -> None:
         handle.writeframes(b'\x10\x00'*round(44100*seconds))
 
 
+class BackdropRegression(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg is required')
+    def test_backdrop_excludes_pixels_outside_selected_footage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory)/'source.png', Path(directory)/'out.png'
+            frame = Image.new('RGB', (200, 200), (0, 0, 255))
+            frame.paste((255, 0, 0), (0, 0, 200, 100))
+            frame.save(source)
+            vf = background_filter([0, 0, 200, 100], 100, 180, 1.05, 5)
+            subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(source),
+                            '-vf', vf, '-frames:v', '1', str(output)], check=True, capture_output=True)
+            with Image.open(output) as image:
+                red, green, blue = image.convert('RGB').getpixel((50, 90))
+            self.assertGreater(red, 240)
+            self.assertLess(blue, 15, 'discarded source area leaked into backdrop')
+
+
 class BriefContractRegression(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -95,8 +112,17 @@ class BriefContractRegression(unittest.TestCase):
         self.plan['fps'] = 25
         self.reject('FPS')
 
-    def test_duration_floor_and_extension_authorization(self):
-        for total, pattern in ((260, 'at least 9 seconds'), (400, 'exceeds 13 seconds'), (452, 'hard duration ceiling')):
+    def test_short_brief_is_allowed_when_captions_are_readable(self):
+        self.plan['total_frames'] = 214
+        blocks = self.plan['caption_blocks'][:2]
+        blocks[0].update(start_frame=1, end_frame=107, lines=['事情发生在成都'])
+        blocks[1].update(start_frame=107, end_frame=214, lines=['门店称双方已和解'])
+        self.plan['caption_blocks'] = blocks
+        self.plan['clips'] = [dict(self.plan['clips'][0], start_frame=1, end_frame=214)]
+        self.assertEqual(self.load()['total_frames'], 214)
+
+    def test_duration_extension_authorization(self):
+        for total, pattern in ((400, 'exceeds 13 seconds'), (452, 'hard duration ceiling')):
             self.plan['total_frames'] = self.plan['caption_blocks'][-1]['end_frame'] = total
             if total == 452:
                 self.plan.update(duration_extension_authorized=True, duration_extension_reason='用户同意延长')

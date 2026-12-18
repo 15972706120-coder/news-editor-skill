@@ -76,6 +76,14 @@ def geometry(crop, target):
     return math.ceil(w*scale), math.ceil(h*scale)
 
 
+def background_filter(crop, width, height, zoom, sigma):
+    """Build a backdrop only from the same selected source region as the footage band."""
+    x, y, cw, ch = crop
+    scale = zoom*max(width/cw, height/ch)
+    return (f'crop={cw}:{ch}:{x}:{y},scale={math.ceil(cw*scale)}:{math.ceil(ch*scale)}:flags=bilinear,'
+            f'crop={width}:{height},setsar=1,gblur=sigma={sigma}')
+
+
 HDR_TRANSFERS = ('arib-std-b67', 'smpte2084')
 SDR_601_MATRICES = {'bt470bg', 'smpte170m', 'bt601', 'bt470bm'}
 
@@ -595,7 +603,7 @@ def main():
         else:
             source_chain = f'[{index}:v]trim=end_frame=1'
         parts.append(source_chain+f',split=2[full{n}][src{n}]')
-        # The band shows the chosen crop; the backdrop is the whole source frame, cover-fitted and blurred.
+        # Both the footage band and backdrop use the selected crop: excluded source text cannot leak back in.
         chain = f'[src{n}]crop={cw}:{ch}:{cx}:{cy},scale={sw}:{sh}:flags=lanczos,crop={fw}:{fh}'
         if clip['media_type'] != 'video':
             chain += (f',{still_motion_filter(clip["motion"], frames, fps, fw, fh, supersample)}'
@@ -611,11 +619,10 @@ def main():
                           f'[b{index}][blur{index}]overlay={mx}:{my}[clean{index}]'])
             chain = f'[clean{index}]'
         parts.append(chain+f'[bn{n}]')
-        scale = footage['background_zoom']*max(w/info['width'], h/info['height'])
         still_full = (f'tpad=stop_mode=clone:stop={frames},trim=end_frame={frames},setpts=N/({fps}*TB),'
                       if clip['media_type'] != 'video' else '')
-        parts.append(f'[full{n}]{still_full}scale={math.ceil(info["width"]*scale)}:{math.ceil(info["height"]*scale)}:flags=bilinear,'
-                     f'crop={w}:{h},setsar=1,gblur=sigma={footage["background_blur_sigma"]}[bg{n}]')
+        backdrop = background_filter(clip['crop'], w, h, footage['background_zoom'], footage['background_blur_sigma'])
+        parts.append(f'[full{n}]{still_full}{backdrop}[bg{n}]')
         parts.append(f'[bg{n}][bn{n}]overlay=0:{fy}:format=auto,format=yuv420p[c{n}]')
         labels.append(f'[c{n}]')
         index += 1

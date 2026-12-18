@@ -216,8 +216,8 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
     require(fps == lk['canvas']['fps'], 'FPS differs from active layout')
     profiles, limits, timing = cfg['video']['duration_profiles'], cfg['video']['copy_limits'], cfg['video']['timing']
     seconds = total/fps
-    low, high = profiles['brief_seconds_range']
-    require(seconds >= low-1/fps, f'A brief runs at least {low} seconds; add one more real information point instead of padding')
+    # The lower end is an observed reference, not a reason to pad a short but readable story.
+    _, high = profiles['brief_seconds_range']
     if seconds > high+1/fps:
         require(plan.get('duration_extension_authorized') is True and isinstance(plan.get('duration_extension_reason'), str)
                 and bool(plan['duration_extension_reason'].strip()),

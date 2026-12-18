@@ -27,7 +27,7 @@
 
 视频片段（`clips`，仅视频形态）：
 
-- `media_type=video`：`path, source_sha256, source_in_seconds, start_frame, end_frame, crop, supports_claim, footage_role, keeps_source_subtitles, use_original_sound`。片段必须从第 1 帧起连续覆盖到片尾；`crop` 是源像素坐标 `[x,y,w,h]`，渲染器把它等比铺满实拍带。速度固定为 1，不重复用同一时段（确需复用写 `replay_reason`）。
+- `media_type=video`：`path, source_sha256, source_in_seconds, start_frame, end_frame, crop, supports_claim, footage_role, keeps_source_subtitles, use_original_sound`。片段必须从第 1 帧起连续覆盖到片尾；`crop` 是源像素坐标 `[x,y,w,h]`，渲染器将同一区域用于实拍带和模糊背景。速度固定为 1，不为补时长重复或慢放片段；确因新闻信息需要复用时记录 `replay_reason` 并确保不会误导。
 - `footage_role`：`direct_evidence`（事件现场、当事方、官方画面）、`contextual_broll`（资料画面，须配免责小字）、`first_hand_quote`（当事方或目击者原话）。只有 `first_hand_quote` 可以 `keeps_source_subtitles=true`，且必须有 `quote_reviewed=true` 与 `claim_ids`。
 - `use_original_sound=true` 仅允许在 `original_bgm` 模式下的 `first_hand_quote` 片段；其他模式和其他角色都必须为 false。
 - 可选 `blur=[x,y,w,h]`：仅用于等比铺满后**实拍带局部坐标**里的底部字幕，不能填整张画布坐标；必须实际检查原字不可辨及边缘。

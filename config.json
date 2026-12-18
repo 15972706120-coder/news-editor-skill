@@ -1,5 +1,5 @@
 {
-  "version": "2.1.4",
+  "version": "2.1.5",
   "status": "active",
   "_readme": "News-Editor 全部制作 FACT 的唯一机器事实源。文档只引用本文件、不复述其中的值；脚本直接读取。修改任何值只改这里。",
   "skill_update": {
@@ -272,7 +272,7 @@
         13
       ],
       "hard_max_seconds": 15,
-      "selection_rule": "时长由字幕块数量和阅读节奏决定，不凑时长：3–4 个字幕块通常落在 9–13 秒；超过 13 秒先删重复信息，仍需延长须取得用户授权且不超过硬上限"
+      "selection_rule": "时长由信息、有效素材和字幕阅读节奏决定，不凑时长：9–13 秒为参考而非最低值；超过 13 秒先删重复信息，仍需延长须取得用户授权且不超过硬上限"
     },
     "timing": {
       "first_caption_delay_seconds": 0.2,
@@ -292,7 +292,7 @@
       "caption_line_units": 20,
       "publish_title_units": 30,
       "caption_blocks_range": [
-        3,
+        2,
         4
       ],
       "caption_total_units_range": [
