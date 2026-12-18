@@ -150,7 +150,7 @@ python scripts/validate_news_video.py <final.mp4> --timeline <timeline.json> --a
 
 ## G8｜交付完整性门
 
-逐块突出音频（原声或配音）的原始轨必须可解码并完成人工听检；最终音轨只含 BGM、明确保留的原声和用户要求的配音。`qa-report.json` 记录音频模式、BGM 文件与哈希、（配音时）model、voice_id、文本哈希、trace_id、人工听检区间和 `platform_voice_policy_review=manual_required`，不得记录 API Key。最终 MP4 basename 必须与人工核对的完整封面标题（封面主标题 + 全角逗号 + 封面副标题）逐字一致，并以主题目录去掉 `N.` 后的封面主标题开头。
+逐块突出音频（原声或配音）的原始轨必须可解码并完成人工听检；最终音轨只含 BGM、明确保留的原声和用户要求的配音。`qa-report.json` 记录音频模式、BGM 文件与哈希、（配音时）model、voice_id、文本哈希、trace_id、人工听检区间和 `platform_voice_policy_review=manual_required`，不得记录 API Key。最终 MP4 文件名须以当日连续序号和点号开头，其后与人工核对的完整封面标题（封面主标题 + 全角逗号 + 封面副标题）逐字一致。
 
 每个完整主题至少包含：
 
@@ -166,4 +166,4 @@ python scripts/validate_news_video.py <final.mp4> --timeline <timeline.json> --a
 
 素材清单和交付文档不得记录浏览器 profile 绝对路径、登录态有效期、Cookie、会话 ID、临时签名链接或其他运行时凭据。
 
-所有门通过后把状态写为 `FINAL_READY`，再执行输出：每个主题的输出目录默认只保留一个稳定中文名 MP4 和一个 `封面.png`；日期目录按生产顺序从 `1.` 连续编号。运行 `scripts/check_output_layout.ps1`（输出根目录缺省从 config.json 读取）后必须通过目录结构检查。发布时 `acceptance.json.review` 还必须明确 `muted_reading=passed` 与 `voiced_playback=passed`；未执行记录 not_checked。执行脚本与证据结构见 [可执行制作链路](executable-production.md)。事实、四时间、表达与当前工件还须通过[编辑记录门](editorial-feedback-loop.md)。
+所有门通过后把状态写为 `FINAL_READY`，再执行输出：日期目录直接保存带 `1.` 起连续序号的成品 MP4，独立封面保留在工作区。运行 `scripts/check_output_layout.ps1`（输出根目录缺省从 config.json 读取）后必须通过目录结构检查。发布时 `acceptance.json.review` 还必须明确 `muted_reading=passed` 与 `voiced_playback=passed`；未执行记录 not_checked。执行脚本与证据结构见 [可执行制作链路](executable-production.md)。事实、四时间、表达与当前工件还须通过[编辑记录门](editorial-feedback-loop.md)。

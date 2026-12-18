@@ -6,7 +6,7 @@
 
 按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕产出 9–15 秒竖屏成片，验收后发布。
 
-[![Version](https://img.shields.io/badge/version-2.1.3-00DCE6?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.1.4-00DCE6?style=flat-square)](VERSION)
 ![Status](https://img.shields.io/badge/status-active-2EA44F?style=flat-square)
 ![Canvas](https://img.shields.io/badge/canvas-1080%C3%971920-FFD400?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS-0078D4?style=flat-square)
@@ -208,8 +208,8 @@ pwsh -NoProfile -File (Join-Path $skillRoot 'scripts\ensure_latest_skill.ps1') -
 ## 文件与交付边界
 
 - 输出根目录只包含按北京时间命名的日期目录。
-- 日期目录下一层是从 `1.` 开始连续编号的中文新闻目录。
-- 每个新闻目录默认只保存与完整封面标题同名的最终 MP4（封面主标题 + 全角逗号 + 封面副标题）和 `封面.png`。
+- 日期目录直接存放视频，文件名为 `1.封面主标题，封面副标题.mp4`，按生产顺序连续编号并保留标题中的数字。
+- 独立 `封面.png` 留在相应工作区，日期目录不创建新闻子目录。
 - 原片、工程、声音、预览、QA、日志和历史版本保存在项目工作区，不污染发布目录。
 - Cookie、浏览器 profile、临时签名地址、后台原始导出、用户授权记录和生产台账不得进入 Git。
 

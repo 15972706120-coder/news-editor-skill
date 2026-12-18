@@ -167,58 +167,33 @@ if ($title.IndexOfAny($invalidChars) -ge 0 -or $fullTitle.IndexOfAny($invalidCha
 
 $dateDir = Join-Path $outputPath $Date
 $topicFolderName = "$Sequence.$title"
-$topicDir = Join-Path $dateDir $topicFolderName
-$destinationVideo = Join-Path $topicDir "$fullTitle.mp4"
-$destinationCover = Join-Path $topicDir '封面.png'
-
+$destinationVideo = Join-Path $dateDir "$Sequence.$fullTitle.mp4"
 Assert-PathInside -Child $dateDir -Parent $outputPath -Label 'Date directory'
-Assert-PathInside -Child $topicDir -Parent $outputPath -Label 'Topic directory'
-Assert-PathInside -Child $destinationVideo -Parent $topicDir -Label 'Video destination'
-Assert-PathInside -Child $destinationCover -Parent $topicDir -Label 'Cover destination'
+Assert-PathInside -Child $destinationVideo -Parent $dateDir -Label 'Video destination'
 
-if (-not $PSCmdlet.ShouldProcess($topicDir, 'Publish one clean news deliverable')) {
-    return
-}
-
-New-Item -ItemType Directory -Force -Path $outputPath | Out-Null
+if (-not $PSCmdlet.ShouldProcess($destinationVideo, 'Publish one clean news deliverable')) { return }
 New-Item -ItemType Directory -Force -Path $dateDir | Out-Null
-
-if (Test-Path -LiteralPath $topicDir) {
-    $existing = @(Get-ChildItem -LiteralPath $topicDir -Force)
-    if ($existing.Count -gt 0 -and -not $Replace) {
-        throw "Topic output already exists. Use -Replace to archive and replace it: $topicDir"
+# A sequence identifies one item for the day even if the title changes.
+$matching = @(Get-ChildItem -LiteralPath $dateDir -File | Where-Object { $_.Extension -ieq '.mp4' -and $_.Name -match "^$Sequence\." })
+if ($matching.Count -gt 1) { throw "Multiple videos already use sequence $Sequence in $dateDir" }
+if ($matching.Count -gt 0 -and -not $Replace) { throw "Sequence $Sequence already exists. Use -Replace to archive and replace it: $dateDir" }
+$tempVideo = Join-Path $dateDir ('.publishing-' + [guid]::NewGuid().ToString('N') + '.mp4')
+Assert-PathInside -Child $tempVideo -Parent $dateDir -Label 'Temporary video'
+try {
+    Copy-Item -LiteralPath $videoPath -Destination $tempVideo
+    if ((Get-FileHash -LiteralPath $tempVideo -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $videoPath -Algorithm SHA256).Hash) {
+        throw 'Copied video hash differs from source.'
     }
-    if ($existing.Count -gt 0) {
-        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    if ($matching.Count -gt 0) {
+        $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
         $archiveDir = Join-Path $workPath (Join-Path $Date (Join-Path $topicFolderName (Join-Path '历史版本' $stamp)))
         Assert-PathInside -Child $archiveDir -Parent $workPath -Label 'Archive directory'
         New-Item -ItemType Directory -Force -Path $archiveDir | Out-Null
-        foreach ($item in $existing) {
-            Assert-PathInside -Child $item.FullName -Parent $topicDir -Label 'Existing output item'
-            Move-Item -LiteralPath $item.FullName -Destination $archiveDir
-        }
+        Move-Item -LiteralPath $matching[0].FullName -Destination $archiveDir
     }
-} else {
-    New-Item -ItemType Directory -Path $topicDir | Out-Null
-}
-
-$tempVideo = Join-Path $topicDir ('.publishing-' + [guid]::NewGuid().ToString('N') + '.mp4')
-$tempCover = Join-Path $topicDir ('.publishing-' + [guid]::NewGuid().ToString('N') + '.png')
-Assert-PathInside -Child $tempVideo -Parent $topicDir -Label 'Temporary video'
-Assert-PathInside -Child $tempCover -Parent $topicDir -Label 'Temporary cover'
-
-try {
-    Copy-Item -LiteralPath $videoPath -Destination $tempVideo
-    Copy-Item -LiteralPath $coverPath -Destination $tempCover
     Move-Item -LiteralPath $tempVideo -Destination $destinationVideo
-    Move-Item -LiteralPath $tempCover -Destination $destinationCover
 } catch {
-    if (Test-Path -LiteralPath $tempVideo -PathType Leaf) {
-        Remove-Item -LiteralPath $tempVideo
-    }
-    if (Test-Path -LiteralPath $tempCover -PathType Leaf) {
-        Remove-Item -LiteralPath $tempCover
-    }
+    if (Test-Path -LiteralPath $tempVideo -PathType Leaf) { Remove-Item -LiteralPath $tempVideo }
     throw
 }
 
@@ -228,7 +203,7 @@ try {
     Sequence = $Sequence
     Topic = $title
     FullTitle = $fullTitle
-    OutputDirectory = $topicDir
+    OutputDirectory = $dateDir
     Video = $destinationVideo
-    Cover = $destinationCover
+    Cover = $coverPath
 }

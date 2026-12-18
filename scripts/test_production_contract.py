@@ -490,15 +490,20 @@ class PublicationPacingGate(unittest.TestCase):
 
     def tearDown(self): self.tmp.cleanup()
 
-    def invoke(self):
+    def invoke(self, dry_run=True, replace=False):
         report = self.root/'acceptance.json'; report.write_text(json.dumps(self.acceptance), encoding='utf-8')
         command = ['pwsh', '-NoProfile', '-File', str(Path(__file__).with_name('publish_news_output.ps1')),
                    '-OutputRoot', str(self.root/'delivery'), '-WorkRoot', str(self.root/'work'),
                    '-Date', '2026-09-07', '-Sequence', '1', '-CoverTitle', '测试新闻', '-CoverSubtitle', '测试副标题',
                    '-FinalVideo', str(self.video), '-Cover', str(self.cover), '-AcceptanceReport', str(report),
-                   '-EditorialReport', str(self.editorial), '-PythonExecutable', sys.executable, '-WhatIf']
+                   '-EditorialReport', str(self.editorial), '-PythonExecutable', sys.executable]
+        if dry_run:
+            command.append('-WhatIf')
+        if replace:
+            command.append('-Replace')
         result = subprocess.run(command, capture_output=True, encoding='utf-8', errors='replace', timeout=30)
-        self.assertFalse((self.root/'delivery').exists(), 'Dry-run gate must not create output directories')
+        if dry_run:
+            self.assertFalse((self.root/'delivery').exists(), 'Dry-run gate must not create output directories')
         return result
 
     def test_missing_full_title_in_acceptance_is_rejected(self):
@@ -518,6 +523,23 @@ class PublicationPacingGate(unittest.TestCase):
     def test_complete_fixture_passes_dry_run_only(self):
         result = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_numbered_video_is_written_directly_and_replace_archives_old_video(self):
+        result = self.invoke(dry_run=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        date_dir = self.root/'delivery'/'2026-09-07'
+        video = date_dir/'1.测试新闻，测试副标题.mp4'
+        self.assertEqual([p.name for p in date_dir.iterdir()], [video.name])
+        self.assertEqual(video.read_bytes(), self.video.read_bytes())
+        result = self.invoke(dry_run=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(video.read_bytes(), self.video.read_bytes())
+        result = self.invoke(dry_run=False, replace=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archived = list((self.root/'work').rglob(video.name))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(archived[0].read_bytes(), self.video.read_bytes())
+        self.assertEqual(video.read_bytes(), self.video.read_bytes())
 
     def test_missing_editorial_report_binding_is_rejected(self):
         del self.acceptance['editorial_report_sha256']
@@ -540,6 +562,26 @@ class PublicationPacingGate(unittest.TestCase):
     def test_changed_video_invalidates_reviews(self):
         self.video.write_bytes(b'changed-unit-fixture')
         self.assertNotEqual(self.invoke().returncode, 0)
+
+
+@unittest.skipUnless(shutil.which('pwsh'), 'PowerShell 7 required')
+class OutputLayoutTests(unittest.TestCase):
+    def test_flat_numbered_videos_and_legacy_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            legacy = root/'20261201'; legacy.mkdir()
+            (legacy/'旧视频.mp4').write_bytes(b'legacy')
+            day = root/'2026-12-17'; day.mkdir()
+            (day/'1.跨年车票开售，31日车票今天开抢.mp4').write_bytes(b'one')
+            (day/'2.成都住宿提醒，不得借涨价毁约.mp4').write_bytes(b'two')
+            command = ['pwsh', '-NoProfile', '-File', str(Path(__file__).with_name('check_output_layout.ps1')),
+                       '-OutputRoot', str(root)]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            (day/'2.另一条新闻，结果已公布.mp4').write_bytes(b'duplicate')
+            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('SEQUENCE_GAP', result.stdout)
 
 
 class ApprovedBoldFontTests(unittest.TestCase):

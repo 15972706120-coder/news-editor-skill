@@ -108,7 +108,7 @@ python scripts/minimax_tts.py --text-file <block.txt> --page-id <block-id> --out
   "content_id": "与台账及editorial.json相同的稳定ID",
   "editorial_report_sha256": "本次editorial-report.json文件哈希",
   "cover_title": "已审核的封面主标题",
-  "cover_title_full": "封面主标题，封面副标题（与最终 MP4 文件名逐字一致）",
+  "cover_title_full": "封面主标题，封面副标题（最终 MP4 文件名在其前面加“序号.”）",
   "video_sha256": "实际成片哈希",
   "cover_sha256": "独立封面哈希",
   "machine_report": "qa.json",
@@ -117,6 +117,6 @@ python scripts/minimax_tts.py --text-file <block.txt> --page-id <block-id> --out
 }
 ```
 
-示例不是默认通过值；只有实际看过分板/到达帧/切点/手机预览、听过最终音轨、核过事实并完成全部 G0–G8 才能填写。`muted_reading` 和 `voiced_playback` 分别对应手机尺寸正常速度的静音阅读与带声音播放；默认模式下前者就是观众的真实观看方式，必须确认每个字幕块读得完。未做写 not_checked 并停止发布。`publish_news_output.ps1` 必须同时传 `-CoverTitle <封面主标题>`、`-CoverSubtitle <封面副标题>`、`-AcceptanceReport` 和 `-EditorialReport`，脚本以“主标题，副标题”命名最终 MP4，并核对标题、当前成片/封面哈希、机器检查范围、诊断标记和人工门。先按 [编辑反馈](editorial-feedback-loop.md) 运行 ready 阶段检查，生成 editorial-report.json；acceptance.content_id 必须相同且 editorial_report_sha256 为当前报告哈希。
+示例不是默认通过值；只有实际看过分板/到达帧/切点/手机预览、听过最终音轨、核过事实并完成全部 G0–G8 才能填写。`muted_reading` 和 `voiced_playback` 分别对应手机尺寸正常速度的静音阅读与带声音播放；默认模式下前者就是观众的真实观看方式，必须确认每个字幕块读得完。未做写 not_checked 并停止发布。`publish_news_output.ps1` 必须同时传 `-CoverTitle <封面主标题>`、`-CoverSubtitle <封面副标题>`、`-AcceptanceReport` 和 `-EditorialReport`，脚本以“序号.主标题，副标题”命名最终 MP4，并核对标题、当前成片/封面哈希、机器检查范围、诊断标记和人工门。先按 [编辑反馈](editorial-feedback-loop.md) 运行 ready 阶段检查，生成 editorial-report.json；acceptance.content_id 必须相同且 editorial_report_sha256 为当前报告哈希。
 
 维护开发与生产启动区分：先在实际安装版完成 GitHub 版本门，记录开发基线；隔离开发工作树上的修复、测试不会中途再次拉取覆盖代码。新生产任务仍严格从 GitHub 最新版启动。
