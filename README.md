@@ -4,9 +4,9 @@
 
 ### 为支付宝「手机通讯生活号」制作资讯快讯短视频的 Skill
 
-按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕产出 9–15 秒竖屏成片，验收后发布。
+按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕制作竖屏成片。按有效素材与阅读节奏确定时长，按日期编号入库。
 
-[![Version](https://img.shields.io/badge/version-2.1.5-00DCE6?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.2.0-00DCE6?style=flat-square)](VERSION)
 ![Status](https://img.shields.io/badge/status-active-2EA44F?style=flat-square)
 ![Canvas](https://img.shields.io/badge/canvas-1080%C3%971920-FFD400?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS-0078D4?style=flat-square)
@@ -28,7 +28,7 @@ News-Editor 是一个面向 Codex 与兼容 Agent 平台的新闻短视频生产
 适合：
 
 - 人物故事、社会民生、手机数码风险、消费维权、放假办理等资讯快讯；
-- 没有素材但信息成立的政策更新、时间表、清单（纯图文形态）；
+- 用户明确要求采用纯图文形态的政策更新、时间表、清单；
 - 已有视频、文案或参考样式的二次剪辑；
 - 多主题批量生产与子智能体协作。
 
@@ -50,7 +50,8 @@ flowchart LR
     A[热点发现与分级] --> B[事实包与原始标题]
     B --> C1[素材检索与角色登记]
     B --> C2[封面来源]
-    B --> C3[标题块与字幕块]
+    C1 --> C3[标题块与字幕块]
+    C2 --> C3
     C1 --> D[唯一时间轴]
     C2 --> D
     C3 --> D
@@ -59,7 +60,9 @@ flowchart LR
     E1 --> F[FFmpeg 合成]
     E2 --> F
     F --> G[G0-G8 质量门]
-    G -->|通过| H[稳定发布目录]
+    G -->|全审通过| H[本地入库并更新台账]
+    G -->|明确豁免且其余检查通过| L[仅本地入库并记录未审项]
+    H -->|用户验收并授权| P[平台发布与核对]
     G -->|不通过| I[返回最近可靠节点]
 ```
 
@@ -100,6 +103,12 @@ News-Editor
 
 `assets/references/v3-reference/` 里的三张版式参考图由 `scripts/build_layout_reference.py` 用示例文案和开放授权的真实视频帧渲染——封面按正式流程从素材帧截取，素材带是真实画面——分别对应上表第一、二、四行的形态。`scripts/smoke_test_brief_pipeline.py` 是内部测试，用脚本自己生成的合成素材重跑整条编码链，不依赖任何下载或样片文件，产物不是新闻成片。
 
+## 制作与续做入口
+
+在实际安装目录完成版本核验、环境检查、选题占位、素材预览和文案核对后，执行 `python scripts/build_brief.py <timeline.json> --package <editorial.json>`。故障恢复重复执行同一命令，结果中的 `stages` 会列出重新生成与已校验复用的步骤。具体参数见[制作链路](references/executable-production.md)。
+
+入库与上传分开操作。先按[台账命令](references/editorial-feedback-loop.md)盘点日期目录，再按[交付规范](references/delivery-contract.md)调用本地输出脚本。仅本地的免审稿不可直接上传。
+
 ## 标准制作流程
 
 1. **版本锁定**：每个新请求先实时核对 GitHub `main`，更新后重新加载 Skill。
@@ -109,7 +118,7 @@ News-Editor
 5. **文案与时间轴**：标题块、结果行与按信息量确定的字幕块；按阅读下限（配音时按实测音长）排块，镜头硬切。
 6. **渲染与混音**：锁定版式渲染；BGM、原声或配音按模式混音，再统一合成。
 7. **逐帧 QA**：检查封面、第 1 帧、每个字幕块到达帧与滑入帧、切点前后、末帧、声音和平台叠层。
-8. **稳定交付**：编辑记录绑定当前文件且 G0–G8 全部通过才标记 FINAL_READY，输出区只保留最终视频和封面。
+8. **本地入库** 日期目录只放带序号的 MP4，封面留工作区。全审采用 `FINAL_READY`，明确豁免采用 `LOCAL_READY` 和 `-LocalOnly`。
 9. **平台发布**：用户验收及明确授权后核账号、就绪、封面与作者声明，成功记录平台作品 ID 和真实发布时间。
 10. **效果复盘**：按真实发布与观察时刻关联后台记录，比较中位浏览、留存、收藏分享和关注。
 

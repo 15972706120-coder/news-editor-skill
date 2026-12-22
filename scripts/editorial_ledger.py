@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STATES = {"IN_PROGRESS", "DRAFT", "QA", "WAITING_ACCEPTANCE",
           "PENDING_AUTHORIZATION", "PENDING_PUBLISH", "PUBLISHING",
-          "PUBLISHED", "BLOCKED"}
+          "PUBLISHED", "LOCAL_DELIVERED", "BLOCKED"}
 ACTIVE_STATES = {"IN_PROGRESS", "DRAFT", "QA"}
 
 
@@ -170,10 +170,21 @@ class Ledger:
             self.connection.execute("ROLLBACK")
             raise
 
-    def _get(self, content_id):
-        row = self.connection.execute("SELECT data FROM items WHERE content_id=?", (content_id,)).fetchone()
+    @staticmethod
+    def _decode(row):
+        item = json.loads(row["data"])
+        if row["status"] != item["status"]:
+            item["conflicting_detail_status"] = item["status"]
+            item["status"] = row["status"]
+        return item
+
+    def _get(self, content_id, inspect=False):
+        row = self.connection.execute("SELECT data,status FROM items WHERE content_id=?", (content_id,)).fetchone()
         require(row is not None, "NOT_FOUND", f"unknown content_id: {content_id}")
-        return json.loads(row["data"])
+        item = self._decode(row)
+        require(inspect or "conflicting_detail_status" not in item, "STATE_CONFLICT",
+                "stored states disagree; reconcile evidence before editing this record")
+        return item
 
     def _save(self, item, action, detail=None, progress=True):
         at = now()
@@ -267,7 +278,7 @@ class Ledger:
         digest = sha256(path)
         with self.transaction():
             item = self._get(content_id)
-            self._state(item, {"IN_PROGRESS", "DRAFT", "QA", "WAITING_ACCEPTANCE", "PENDING_AUTHORIZATION", "PENDING_PUBLISH"})
+            self._state(item, {"IN_PROGRESS", "DRAFT", "QA", "LOCAL_DELIVERED", "WAITING_ACCEPTANCE", "PENDING_AUTHORIZATION", "PENDING_PUBLISH"})
             limit_record = self._capacity(content_id)
             item.update(status="DRAFT", final={"path": str(path), "sha256": digest}, qa=None,
                         acceptance=None, authorization=None, publish_prepared=None,
@@ -321,6 +332,13 @@ class Ledger:
             item = self._get(content_id); self._state(item, {"PENDING_PUBLISH"})
             digest = self._current_final(item)
             self._verified_qa(item, digest)
+            if item.get("delivery"):
+                d = item["delivery"]
+                require(d["status"] == "FINAL_READY" and d["sha256"] == digest
+                        and Path(d["path"]).is_file() and sha256(d["path"]) == digest
+                        and all(Path(d[k]).is_file() and sha256(d[k]) == d[k+"_sha256"]
+                                for k in ("acceptance", "cover")),
+                        "STALE_DELIVERY", "restore or re-deliver the fully reviewed artifact before publication")
             for field in ("qa", "acceptance", "authorization"):
                 require((item.get(field) or {}).get("final_sha256") == digest, "STALE_AUTHORIZATION", f"{field} missing or bound to another final")
             require(self.connection.execute("SELECT 1 FROM publications WHERE content_id=?", (content_id,)).fetchone() is None,
@@ -430,10 +448,59 @@ class Ledger:
 
     def show(self, content_id=None):
         if content_id:
-            item = self._get(content_id)
+            item = self._get(content_id, inspect=True)
             item["audit"] = [dict(row) for row in self.connection.execute("SELECT seq,at,action,detail FROM audit WHERE content_id=? ORDER BY seq", (content_id,))]
             return item
-        return [json.loads(row[0]) for row in self.connection.execute("SELECT data FROM items ORDER BY content_id")]
+        return [self._decode(row) for row in self.connection.execute("SELECT data,status FROM items ORDER BY content_id")]
+
+    def inventory(self, output_root, day):
+        """Read-only comparison. Never infer ownership from a sequence, title or date."""
+        require(re.fullmatch(r'\d{4}-\d\d-\d\d', day), "INVALID_DATE", "expected YYYY-MM-DD")
+        root = Path(output_root).expanduser().resolve()
+        folder = root / day
+        require(not folder.is_symlink(), "INVALID_PATH", "date directory cannot be a symlink")
+        items = self.show()
+        by_hash, expected, active = {}, {}, []
+        for item in items:
+            cid = item["content_id"]
+            if item["status"] in ACTIVE_STATES:
+                active.append({k: item.get(k) for k in ("content_id", "status", "last_progress_at")})
+            for kind in ("final", "delivery"):
+                artifact = item.get(kind) or {}
+                if artifact.get("sha256"):
+                    by_hash.setdefault(artifact["sha256"], {})[cid] = item["status"]
+                if kind == "delivery" and artifact.get("date") == day:
+                    expected[Path(artifact["path"]).name] = (cid, artifact["sha256"])
+        files, sequences = [], {}
+        for path in sorted(folder.glob("*")):
+            if path.suffix.lower() != ".mp4" or not path.is_file():
+                continue
+            digest = sha256(path)
+            owners = by_hash.get(digest, {})
+            match = re.match(r"^([1-9]\d*)\.", path.name)
+            flags = []
+            if match:
+                sequences.setdefault(int(match[1]), []).append(path.name)
+            else:
+                flags.append("UNNUMBERED")
+            tracked = expected.pop(path.name, None)
+            if tracked and tracked[1] != digest:
+                flags.append("CHANGED")
+            if not owners:
+                flags.append("UNTRACKED")
+            elif len(owners) > 1:
+                flags.append("AMBIGUOUS")
+            elif not tracked:
+                flags.append("UNREGISTERED_PATH")
+            if "BLOCKED" in owners.values():
+                flags.append("BLOCKED_ON_DISK")
+            files.append(dict(name=path.name, sha256=digest, owners=owners, flags=flags))
+        return dict(date=day, directory_exists=folder.is_dir(), count=len(files),
+                    matched=sum(len(f["owners"]) == 1 for f in files), files=files,
+                    missing=list(expected), conflicts={n:v for n,v in sequences.items() if len(v)>1},
+                    contiguous=sorted(sequences) == list(range(1, len(files)+1)),
+                    state_conflicts=[i["content_id"] for i in items if "conflicting_detail_status" in i],
+                    active=active, capacity=self.max_in_progress)
 
     def reconcile(self, observed):
         require(isinstance(observed, list), "INVALID_INPUT", "observed platform data must be a list")
@@ -490,6 +557,7 @@ def parser():
         if name == "progress":
             c.add_argument("--node", required=True); c.add_argument("--artifact")
     c = sub.add_parser("reconcile"); c.add_argument("--platform-json", required=True)
+    c = sub.add_parser("inventory"); c.add_argument("--output-root", required=True); c.add_argument("--date", required=True)
     return p
 
 
@@ -497,7 +565,7 @@ def main(argv=None):
     ledger = None
     try:
         args = parser().parse_args(argv)
-        ledger = Ledger(args.db, args.workspace, readonly=args.command in {"show", "reconcile"}, max_in_progress=args.max_in_progress)
+        ledger = Ledger(args.db, args.workspace, readonly=args.command in {"show", "reconcile", "inventory"}, max_in_progress=args.max_in_progress)
         cid = getattr(args, "content_id", None)
         if args.command == "claim": result = ledger.claim(read_json(args.item))
         elif args.command == "draft": result = ledger.draft(cid, args.final)
@@ -511,6 +579,7 @@ def main(argv=None):
         elif args.command == "resume": result = ledger.resume(cid, args.run_id, args.reason)
         elif args.command == "progress": result = ledger.progress(cid, args.node, args.artifact)
         elif args.command == "show": result = ledger.show(cid)
+        elif args.command == "inventory": result = ledger.inventory(args.output_root, args.date)
         else: result = ledger.reconcile(read_json(args.platform_json))
         print(json.dumps({"ok": True, "data": result}, ensure_ascii=False)); return 0
     except (LedgerError, OSError, sqlite3.Error, json.JSONDecodeError) as exc:

@@ -25,9 +25,9 @@ class EditorialContractTests(unittest.TestCase):
             presentation=dict(headline_lines=[dict(text='座位安排',style='yellow_tag'),dict(text='范围说明',style='yellow_italic')],result_line=None,cover_headline='亲子座位',cover_subline='暂无法保障',caption_blocks=[dict(id='b1',lines=['暂无法保障亲子相邻'],claim_ids=['c1'])]),
             media=[dict(path='source.mp4',sha256=digest(self.source),role='direct_evidence',capture_time_status='verified',captured_at='2026-10-08',time_basis='记录当事方拍摄说明',used_as_current_scene=True,current_scene_basis='本事件本日拍摄',claim_ids=['c1'],source_id='s1'),
                 dict(path='cover.png',sha256=digest(self.cover),role='contextual_broll',capture_time_status='unknown',captured_at=None,time_basis='背景示意图，不宣称现场',used_as_current_scene=False,claim_ids=['c1'],source_id='s2')])
-        self.t=dict(headline_lines=[dict(text='座位安排',style='yellow_tag'),dict(text='范围说明',style='yellow_italic')],result_line=None,caption_blocks=[dict(id='b1',lines=['暂无法保障亲子相邻'])],
+        self.t=dict(headline_lines=[dict(text='座位安排',style='yellow_tag'),dict(text='范围说明',style='yellow_italic')],result_line=None,caption_blocks=[dict(id='b1',start_frame=1,end_frame=100,lines=['暂无法保障亲子相邻'])],
             cover=dict(path='cover.png',source_sha256=digest(self.cover),headline='亲子座位',subline='暂无法保障'),
-            clips=[dict(path='source.mp4',source_sha256=digest(self.source))])
+            clips=[dict(path='source.mp4',start_frame=1,end_frame=100,source_sha256=digest(self.source))])
         self.save()
 
     def tearDown(self): self.tmp.cleanup()
@@ -53,6 +53,23 @@ class EditorialContractTests(unittest.TestCase):
     def test_video_timeline_without_clips_is_rejected(self):
         self.t['format']='brief_video';self.t.pop('clips');self.save()
         with self.assertRaisesRegex(ValueError,'timeline clips required'):check(self.package,'ready',self.timeline,self.video,self.cover)
+
+    def test_reviewed_clip_role_and_claims_are_binding(self):
+        self.t['clips'][0].update(footage_role='contextual_broll')
+        with self.assertRaisesRegex(ValueError, 'role differs'):
+            self.ready()
+        self.t['clips'][0].update(footage_role='direct_evidence', claim_ids=['different'])
+        with self.assertRaisesRegex(ValueError, 'unreviewed claim'):
+            self.ready()
+
+    def test_contextual_shot_must_illustrate_a_concurrent_caption(self):
+        self.p['media'][0].update(role='contextual_broll', used_as_current_scene=False)
+        self.t['clips'][0].update(footage_role='contextual_broll', start_frame=1, end_frame=75)
+        self.t['caption_blocks'][0].update(start_frame=75, end_frame=120)
+        with self.assertRaisesRegex(ValueError, 'no matching on-screen claim'):
+            self.ready()
+        self.t['caption_blocks'][0].update(start_frame=1)
+        self.ready()
 
     def test_report_cannot_overwrite_source_media_or_hardlink_alias(self):
         r=self.ready();before=self.source.read_bytes()

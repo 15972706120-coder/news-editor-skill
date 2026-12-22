@@ -279,7 +279,7 @@ def headline_layers(plan, lock, type_):
 
 
 def header_layer(plan, lock, type_, zones, text_mode):
-    """Static packaging above the footage band: headline block, optional result line, disclaimer, source."""
+    """Static headline block, optional result line and source. Clip notices are timed separately."""
     colors, body, canvas_w, canvas_h = lock['colors'], lock['body'], lock['canvas']['width'], lock['canvas']['height']
     canvas = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     if text_mode:
@@ -313,11 +313,6 @@ def header_layer(plan, lock, type_, zones, text_mode):
         layer, size = fitted(build, line['font_px'], line['min_font_px'], line['max_width'], 'result line')
         top = zones['result_line'][1]+zones['result_line'][3]/2
         boxes['result_line'] = compose(canvas, layer, cx=line['center_x'], cy=top, label='result line')
-    if plan.get('disclaimer_label'):
-        note = body['disclaimer']
-        layer = text_layer(plan['disclaimer_label'], type_.font(note['font_px']), rgba(colors['white']),
-                           note['outline_px'], BLACK, note['weight_stroke_px'])
-        boxes['disclaimer'] = compose(canvas, layer, x=note['left_x'], y=zones['disclaimer'][1], label='disclaimer')
     if plan.get('source_label'):
         boxes['source_label'] = draw_text(canvas, plan['source_label'], type_.font(body['source_font_px']),
                                           body['source_safe_bbox'], colors['source_gray'], 'right')
@@ -554,6 +549,16 @@ def main():
         plan, lock, config, type_, directory, ff, probe, base, args.diagnostic)
     header, boxes = header_layer(plan, lock, type_, zones, text_mode)
     header.save(directory/'header-overlay.png')
+    # Keep the same geometry across cuts, but never label actual event footage as unrelated.
+    note_ranges = [[c['start_frame'], c['end_frame']] for c in plan.get('clips') or []
+                   if c['footage_role'] == 'contextual_broll']
+    if note_ranges:
+        note = lock['body']['disclaimer']
+        layer = text_layer(plan['disclaimer_label'], type_.font(note['font_px']), rgba(lock['colors']['white']),
+                           note['outline_px'], BLACK, note['weight_stroke_px'])
+        notice = Image.new('RGBA', (w, h))
+        boxes['disclaimer'] = compose(notice, layer, x=note['left_x'], y=zones['disclaimer'][1], label='disclaimer')
+        notice.save(directory/'disclaimer.png')
     boxes.update(cover_boxes)
     fx, fy, fw, fh = (zones['panel'] if text_mode else zones['footage'])
     units = caption_units(plan, lock, config, type_, text_mode, directory, boxes)
@@ -602,9 +607,7 @@ def main():
                             f'setpts=N/({fps}*TB),setsar=1'+(f',{colour}' if colour else ''))
         else:
             source_chain = f'[{index}:v]trim=end_frame=1'
-        parts.append(source_chain+f',split=2[full{n}][src{n}]')
-        # Both the footage band and backdrop use the selected crop: excluded source text cannot leak back in.
-        chain = f'[src{n}]crop={cw}:{ch}:{cx}:{cy},scale={sw}:{sh}:flags=lanczos,crop={fw}:{fh}'
+        chain = source_chain+f',crop={cw}:{ch}:{cx}:{cy},scale={sw}:{sh}:flags=lanczos,crop={fw}:{fh}'
         if clip['media_type'] != 'video':
             chain += (f',{still_motion_filter(clip["motion"], frames, fps, fw, fh, supersample)}'
                       f',trim=end_frame={frames},setpts=N/({fps}*TB)')
@@ -617,12 +620,13 @@ def main():
             parts.extend([f"[m{index}]crop={mw}:{mh}:{mx}:{my},boxblur=18:2,format=yuva444p,"
                           f"geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*clip(Y/12,0,1)'[blur{index}]",
                           f'[b{index}][blur{index}]overlay={mx}:{my}[clean{index}]'])
-            chain = f'[clean{index}]'
-        parts.append(chain+f'[bn{n}]')
-        still_full = (f'tpad=stop_mode=clone:stop={frames},trim=end_frame={frames},setpts=N/({fps}*TB),'
-                      if clip['media_type'] != 'video' else '')
-        backdrop = background_filter(clip['crop'], w, h, footage['background_zoom'], footage['background_blur_sigma'])
-        parts.append(f'[full{n}]{still_full}{backdrop}[bg{n}]')
+            chain = f'[clean{index}]null'
+        # Split after fitting. Even a tall input can contribute only visible pixels to the backdrop.
+        parts.append(chain+f',split=2[bn{n}][full{n}]')
+        clean_height = clip['blur'][1] if clip.get('blur') else fh
+        backdrop = background_filter([0, 0, fw, clean_height], w, h, footage['background_zoom'],
+                                     footage['background_blur_sigma'])
+        parts.append(f'[full{n}]{backdrop}[bg{n}]')
         parts.append(f'[bg{n}][bn{n}]overlay=0:{fy}:format=auto,format=yuv420p[c{n}]')
         labels.append(f'[c{n}]')
         index += 1
@@ -647,6 +651,12 @@ def main():
     parts.append(f'[{index}:v]trim=end_frame={total},{still_clock(fps, 1)}[hdr]')
     parts.append(f'[cover][hdr]overlay=0:0:eof_action=pass:enable=\'gte(n,1)\'[v0]')
     stage, count, index = 'v0', 0, index+1
+    if note_ranges:
+        inputs += ['-loop', '1', '-framerate', str(fps), '-i', str(directory/'disclaimer.png')]
+        enabled = '+'.join(f'between(n,{a},{b-1})' for a, b in note_ranges)
+        parts.append(f'[{index}:v]trim=end_frame={total},{still_clock(fps, 1)}[note]')
+        parts.append(f"[v0][note]overlay=0:0:eof_action=pass:enable='{enabled}'[noted]")
+        stage, index = 'noted', index+1
     for item in plan.get('overlays') or []:
         inputs += ['-loop', '1', '-framerate', str(fps), '-i', str(item['_layer'])]
         span = item['end_frame']-item['start_frame']
@@ -691,6 +701,7 @@ def main():
               'body_media_types': [c['media_type'] for c in clips], 'body_geometry': zones,
               'still_motion_supersample': supersample if any(c['media_type'] != 'video' for c in clips) else None,
               'source_label': plan.get('source_label'),
+              'disclaimer_frame_ranges': note_ranges,
               'derived_publish_title': ' '.join(x['text'] for x in plan['headline_lines']),
               'caption_units': units, 'text_placements': boxes,
               'timings': {'prepare_seconds': time.perf_counter()-started},

@@ -104,6 +104,51 @@ class BriefContractRegression(unittest.TestCase):
     def test_valid_brief_passes(self):
         self.assertEqual(self.load()['total_frames'], 286)
 
+    def test_no_work_notes_in_visible_copy(self):
+        self.plan['caption_blocks'][0]['lines'][0] = '事件画面循环播放'
+        self.reject('Production note')
+        self.plan['caption_blocks'][0]['lines'] = ['事件画面', '循环播放']
+        self.reject('Production note')
+        self.plan['cover']['headline'] = '待替换素材'
+        self.reject('Production note')
+        self.plan['clips'][0]['internal_note'] = '事件画面循环播放'
+        self.load()
+
+    def test_subtitle_blur_area(self):
+        _, _, w, h = body_geometry(lock(), self.plan)['footage']
+        self.plan['clips'][0]['blur'] = [0, h-h//4, w, h//4]
+        self.reject('exceeds allowed area')
+        self.plan['clips'][0]['blur'] = [0, h-h//5, w, h//5]
+        self.load()
+
+    def test_renamed_clip_cannot_hide_repeat(self):
+        shutil.copyfile(self.root/'src.mp4', self.root/'another.mp4')
+        self.plan['clips'][1].update(path='another.mp4', source_in_seconds=0, replay_reason='补时')
+        self.reject('Same source interval')
+
+    def test_default_build_rejects_text_and_missing_editorial_before_encoding(self):
+        import build_brief
+        with patch.object(build_brief, 'load_timeline', return_value={'format':'brief_text'}):
+            with self.assertRaisesRegex(ValueError, 'allow-text'):
+                build_brief.build(self.root/'timeline.json')
+        self.load()
+        with self.assertRaises(FileNotFoundError):
+            build_brief.build(self.root/'timeline.json')
+        self.assertFalse((self.root/'build').exists())
+
+    def test_stage_cache_does_not_reuse_tampered_files(self):
+        import build_brief
+        def generate(cmd, **kwargs):
+            Path(cmd[-1]).write_bytes(b'original')
+            return subprocess.CompletedProcess(cmd, 0, '', '')
+        with patch.object(build_brief.subprocess, 'run', side_effect=generate) as proc:
+            run = lambda: build_brief.run_stage(self.root.resolve(), 'sample', 'build_brief', lambda p: [p/'file'])
+            folder, _ = run()
+            self.assertEqual(run(), (folder, 'reused'))
+            (folder/'file').write_bytes(b'changed')
+            self.assertNotEqual(run()[0], folder)
+            self.assertEqual(proc.call_count, 2)
+
     def test_legacy_page_schema_is_rejected(self):
         self.plan['schema_version'] = 1
         self.reject('schema')
@@ -495,7 +540,7 @@ class BriefRendererHelpers(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell 7 required')
 class PublicationPacingGate(unittest.TestCase):
-    """Synthetic files exercise only the publication gate, always with -WhatIf."""
+    """Synthetic identity fixtures exercise local delivery only in a temporary directory."""
     def setUp(self):
         from test_editorial_contract import EditorialContractTests
         fixture = EditorialContractTests(); fixture.setUp()
@@ -505,7 +550,7 @@ class PublicationPacingGate(unittest.TestCase):
         self.tmp = fixture.tmp; self.root = fixture.root
         self.video = fixture.video; self.cover = fixture.cover; self.editorial = fixture.report
         machine = {'passed': True, 'diagnostic_only': False, 'validation_scope': 'production_machine_checks',
-                   'sha256': sha256(self.video)}
+                   'sha256': sha256(self.video), 'timeline_sha256': sha256(fixture.timeline)}
         self.qa = self.root/'qa.json'; self.qa.write_text(json.dumps(machine), encoding='utf-8')
         self.acceptance = {'status': 'FINAL_READY', 'diagnostic': False, 'cover_title': '测试新闻',
                            'content_id': 'p1', 'editorial_report_sha256': sha256(self.editorial),
@@ -516,15 +561,37 @@ class PublicationPacingGate(unittest.TestCase):
 
     def tearDown(self): self.tmp.cleanup()
 
-    def invoke(self, dry_run=True, replace=False):
+    def prepare_ledger(self, local=False):
+        from editorial_ledger import Ledger
+        work = self.root/'work'
+        work.mkdir()
+        ledger = Ledger(work/'editorial-ledger.sqlite', work)
+        self.addCleanup(ledger.close)
+        ledger.claim(dict(content_id='p1', event_id='event1', run_id='r1',
+                          claims=[dict(id='c1', text='暂无法保障亲子相邻。')], latest_material_at='2026-10-08'))
+        ledger.draft('p1', self.video)
+        if local:
+            self.acceptance.update(status='LOCAL_READY', waivers={'audio':'用户免听审','rights':'用户免授权审查'})
+            self.acceptance['review'].update(audio='not_checked', voiced_playback='not_checked', rights='not_checked')
+        else:
+            evidence = work/'qa-evidence.json'
+            evidence.write_text(json.dumps(dict(result='PASS',reviewer='fixture',final_sha256=sha256(self.video))))
+            ledger.qa('p1', evidence)
+        return ledger
+
+    def invoke(self, dry_run=True, replace=False, local=False, sequence=1):
         report = self.root/'acceptance.json'; report.write_text(json.dumps(self.acceptance), encoding='utf-8')
         command = ['pwsh', '-NoProfile', '-File', str(Path(__file__).with_name('publish_news_output.ps1')),
                    '-OutputRoot', str(self.root/'delivery'), '-WorkRoot', str(self.root/'work'),
-                   '-Date', '2026-09-07', '-Sequence', '1', '-CoverTitle', '测试新闻', '-CoverSubtitle', '测试副标题',
+                   '-Date', '2026-09-07', '-CoverTitle', '测试新闻', '-CoverSubtitle', '测试副标题',
                    '-FinalVideo', str(self.video), '-Cover', str(self.cover), '-AcceptanceReport', str(report),
                    '-EditorialReport', str(self.editorial), '-PythonExecutable', sys.executable]
         if dry_run:
             command.append('-WhatIf')
+        if local:
+            command.append('-LocalOnly')
+        if sequence:
+            command.extend(['-Sequence', str(sequence)])
         if replace:
             command.append('-Replace')
         result = subprocess.run(command, capture_output=True, encoding='utf-8', errors='replace', timeout=30)
@@ -551,6 +618,7 @@ class PublicationPacingGate(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_numbered_video_is_written_directly_and_replace_archives_old_video(self):
+        self.prepare_ledger()
         result = self.invoke(dry_run=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         date_dir = self.root/'delivery'/'2026-09-07'
@@ -566,6 +634,72 @@ class PublicationPacingGate(unittest.TestCase):
         self.assertEqual(len(archived), 1)
         self.assertEqual(archived[0].read_bytes(), self.video.read_bytes())
         self.assertEqual(video.read_bytes(), self.video.read_bytes())
+
+    def test_explicit_local_delivery_is_never_an_approval(self):
+        from editorial_ledger import LedgerError
+        ledger = self.prepare_ledger(local=True)
+        self.assertNotEqual(self.invoke().returncode, 0)
+        result = self.invoke(dry_run=False, local=True, sequence=None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        item = ledger.show('p1')
+        self.assertEqual((item['status'], item['delivery']['sequence']), ('LOCAL_DELIVERED', 1))
+        self.assertFalse(item['qa'] or item['acceptance'] or item['authorization'])
+        with self.assertRaises(LedgerError):
+            ledger.prepare_publish('p1')
+        ledger.draft('p1', self.video)
+        old = Path(item['delivery']['path'])
+        old.write_bytes(b'external change')
+        self.assertNotEqual(self.invoke(False, True, True).returncode, 0)
+        self.assertEqual(old.read_bytes(), b'external change')
+        self.assertEqual(ledger.show('p1')['status'], 'DRAFT')
+
+    def test_local_waiver_does_not_hide_failed_review_or_machine_mismatch(self):
+        self.prepare_ledger(local=True)
+        self.acceptance['review']['audio'] = 'failed'
+        self.assertNotEqual(self.invoke(local=True).returncode, 0)
+        self.acceptance['review']['audio'] = 'not_checked'
+        self.acceptance['waivers']['audio'] = ''
+        self.assertNotEqual(self.invoke(local=True).returncode, 0)
+        self.acceptance['waivers']['audio'] = '用户免听审'
+        machine = json.loads(self.qa.read_text())
+        machine['timeline_sha256'] = 'different'
+        self.qa.write_text(json.dumps(machine))
+        self.acceptance['machine_report_sha256'] = sha256(self.qa)
+        self.assertNotEqual(self.invoke(local=True).returncode, 0)
+
+    def test_failed_registration_rolls_back_local_file(self):
+        ledger = self.prepare_ledger(local=True)
+        ledger.connection.execute("""CREATE TRIGGER simulate_failure BEFORE INSERT ON audit
+            WHEN NEW.action='local-delivery' BEGIN SELECT RAISE(ABORT,'test failure'); END""")
+        result = self.invoke(dry_run=False, local=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('test failure', result.stderr)
+        self.assertEqual(list((self.root/'delivery'/'2026-09-07').iterdir()), [])
+        self.assertNotIn('delivery', ledger.show('p1'))
+
+    def test_replacement_rollback_restores_previous_title_and_bytes(self):
+        ledger = self.prepare_ledger(local=True)
+        result = self.invoke(dry_run=False, local=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        old = Path(ledger.show('p1')['delivery']['path'])
+        original = old.read_bytes()
+        self.video.write_bytes(b'new draft for rollback')
+        ledger.draft('p1', self.video)
+        from editorial_contract import check, write_report
+        write_report(self.editorial, check(self.root/'facts.json', 'ready', self.root/'timeline.json', self.video, self.cover))
+        qa = json.loads(self.qa.read_text())
+        qa['sha256'] = sha256(self.video)
+        self.qa.write_text(json.dumps(qa))
+        self.acceptance.update(video_sha256=sha256(self.video), editorial_report_sha256=sha256(self.editorial),
+                               machine_report_sha256=sha256(self.qa))
+        ledger.connection.execute("""CREATE TRIGGER simulate_failure BEFORE INSERT ON audit
+            WHEN NEW.action='local-delivery' BEGIN SELECT RAISE(ABORT,'test failure'); END""")
+        result = self.invoke(dry_run=False, replace=True, local=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('test failure', result.stderr)
+        self.assertEqual(old.read_bytes(), original)
+        self.assertEqual(ledger.show('p1')['delivery']['sha256'], sha256(old))
+        self.assertEqual(list(old.parent.iterdir()), [old])
 
     def test_missing_editorial_report_binding_is_rejected(self):
         del self.acceptance['editorial_report_sha256']

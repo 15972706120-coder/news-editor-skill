@@ -200,6 +200,21 @@ def validate_package(package, base, stage='facts', timeline=None):
     for clip in timeline.get('clips', []):
         path = resolve(timeline_base, clip.get('path'))
         require(path in media_by_path and clip.get('source_sha256') == media_by_path[path]['sha256'], 'timeline clip lacks reviewed media identity')
+        media = media_by_path[path]
+        if 'footage_role' in clip:
+            require(clip['footage_role'] == media['role'], 'timeline role differs from reviewed media')
+        if 'claim_ids' in clip:
+            require(isinstance(clip['claim_ids'], list) and bool(clip['claim_ids'])
+                    and all(ref in media['claim_ids'] for ref in clip['claim_ids']),
+                    'timeline clip references an unreviewed claim')
+        if media['role'] == 'contextual_broll':
+            # A process illustration must explain a fact on screen during this shot.
+            require(all(type(part.get(k)) is int for part in [clip, *actual]
+                        for k in ('start_frame', 'end_frame')), 'Context clip and captions need frame ranges')
+            refs = set(clip.get('claim_ids', media['claim_ids']))
+            require(any(max(clip['start_frame'], block['start_frame']) < min(clip['end_frame'], block['end_frame'])
+                        and refs.intersection(copy['claim_ids']) for block, copy in zip(actual, planned)),
+                    f"Context clip at frame {clip['start_frame']} has no matching on-screen claim")
     # brief_text carries no footage by design; a brief_video must bind at least one reviewed clip.
     require(timeline.get('format') == 'brief_text' or bool(timeline.get('clips')), 'timeline clips required')
     cover_path = resolve(timeline_base, cover.get('path'))

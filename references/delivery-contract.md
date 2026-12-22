@@ -45,13 +45,21 @@
 
 ## 输出与目录检查
 
-只有状态为 `FINAL_READY` 的主题才能输出。使用：
+`publish_news_output.ps1` 只写本地文件，通过 `local_delivery.py` 在同一个台账写事务内复核内容、分配序号与登记版本。先按[台账规范](editorial-feedback-loop.md)认领并 `draft` 绑定当前视频。`-WorkRoot` 指向项目的 `.news-editor-work`，非默认数据库加 `-LedgerPath`。`-WhatIf` 只校验输入文件与验收记录，实际入库时再核对台账及旧版。
+
+| 路径 | 必要证据 | 结果 |
+|---|---|---|
+| 全审 | 先登记 `qa` 通过，台账处于 `WAITING_ACCEPTANCE`。按[验收记录](executable-production.md)写 `FINAL_READY`，不带豁免 | 记录本地文件，仍待用户验收 |
+| 仅本地 | 用户明确免听审或免授权审核。台账为 `DRAFT` 或 `QA`，验收写 `LOCAL_READY`，加 `-LocalOnly` | `LOCAL_DELIVERED`，释放在制名额，不登记全审通过、验收或对外授权 |
+
+两条路径均要求对应当前视频、封面、时间轴及编辑包的机器报告和人工记录。视觉、事实和静音阅读须通过。只对用户明确免除的项目填写 `waivers.audio` 或 `waivers.rights`，值为本次适用的用户指令依据。免听审将 `review.audio` 和 `review.voiced_playback` 写成 `not_checked`，免素材授权审核将 `review.rights` 写成 `not_checked`。其余字段写实际结论，失败不得登记为免审。来源和使用依据仍须如实登记，不明项标未核。仅本地交付若需对外发布，须重新 `draft`、补审、登记 `qa`、用全审报告替换交付，再取得该版本的验收与发布授权。
+
+新稿省略 `-Sequence`，自动取当日最大编号加一。完整命令如下。
 
 ```powershell
 pwsh scripts/publish_news_output.ps1 `
   -WorkRoot <项目根>/.news-editor-work `
   -Date YYYY-MM-DD `
-  -Sequence 1 `
   -CoverTitle 封面主标题 `
   -CoverSubtitle 封面副标题 `
   -FinalVideo <内部最终版.mp4> `
@@ -64,7 +72,7 @@ pwsh scripts/publish_news_output.ps1 `
 pwsh scripts/check_output_layout.ps1   # 输出根目录同样缺省从 config.json 读取
 ```
 
-输出脚本先复制到临时文件再改为稳定文件名，避免留下半成品；同日序号已有视频时默认拒绝，只有明确使用 `-Replace` 才会把旧版归档后替换。目录检查失败时不得交付。
+修订用 `-Replace` 沿用日期与序号，旧文件路径与哈希必须和同一内容的上次登记相符。未登记交付路径的旧版须先逐项核实归属，显式提供 `-Sequence N -PreviousSha256 <旧文件哈希>`。脚本先复制校验临时文件，备份旧版到工作区后再替换。常规写入异常回滚，进程中断或断电后先用 `inventory` 和目录检查核对。遇到意外文件或冲突停止该条，不能直接覆盖或手工伪造台账。
 
 ## 选题候选交付
 
@@ -164,7 +172,7 @@ pwsh scripts/check_output_layout.ps1   # 输出根目录同样缺省从 config.j
 - 封面第三方渲染、专利图、源文字和无关主体检查结果，必须均为 0。
 - 封面主副标题的实际文案、全角字宽、144px/112px 固定字号、四角框资产和 270×360 缩略图检查结果。
 - 正文关键文字包围盒、平台右侧/底部保留区参数、平台叠层预览帧号和遮挡检查结果。
-- G0–G8 每一门的状态、失败证据与最终状态；只有 `FINAL_READY` 可作为最终交付。
+- G0–G8 每一门的状态、失败证据与最终状态；仅本地交付须列出真实豁免范围，只有 `FINAL_READY` 可称全审通过。
 - 仍存在但用户接受的限制。
 
 自动检查的数值必须由实际命令输出写入，不得根据目标时长反推帧数或手工填写目标响度。视觉检查必须记录实际查看的最终成片帧号；亮度或颜色像素统计不能单独证明无原始文字、无黑边或素材身份正确。

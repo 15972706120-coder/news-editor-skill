@@ -57,6 +57,22 @@ def normalized_copy(text: str):
                    if not c.isspace() and not unicodedata.category(c).startswith('P'))
 
 
+def check_audience_copy(plan):
+    """Keep workflow annotations out of public copy. Do not inspect internal evidence fields."""
+    fields = [plan.get(k) or '' for k in ('result_line', 'source_label', 'publish_title')]
+    fields += [v['text'] for v in plan['headline_lines']]
+    fields += [plan['cover'][k] for k in ('headline', 'subline')]
+    for block in plan['caption_blocks']:
+        fields.extend(block['lines'])
+        fields.append(''.join(block['lines']))
+        fields.append(block.get('narration') or '')
+    for value in fields:
+        copy = normalized_copy(value)
+        require(not re.search(r'^(?:事件|现场|视频|素材)?画面循环(?:播放)?$|^循环播放画面$|'
+                              r'^(?:待补画面|待替换素材|素材不足|此处插入视频|字幕占位|待核实后发布)$', copy),
+                f'Production note in audience copy: {value}')
+
+
 def fullchar_units(text: str) -> float:
     """Display width in full-width units: CJK/fullwidth 1, ASCII letters and digits 0.55, other ASCII 0.5."""
     total = 0.0
@@ -374,6 +390,7 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
         require(source.suffix.lower() in IMAGE_SUFFIXES, 'Cover source must be a supported image file')
     if verify_assets:
         require(source.is_file() and sha256(source) == cover.get('source_sha256'), 'Cover source missing or changed')
+    check_audience_copy(plan)
     # Footage clips
     clips = plan.get('clips')
     if fmt == 'brief_video':
@@ -388,7 +405,8 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
                 'still_media.motion_supersample must be an integer >= 2; still motion is rendered '
                 'supersampled to avoid whole-pixel stutter')
         cursor, still_frames, still_segments, video_frames = 1, 0, 0, 0
-        used_ranges = {}
+        used_ranges, digests = {}, {}
+        _, _, fw, fh = zones['footage']
         for clip in clips:
             a, b = clip.get('start_frame'), clip.get('end_frame')
             require(type(a) is int and type(b) is int and a == cursor and a < b <= total,
@@ -413,6 +431,15 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
                 original = True
             source_key = str(resolve(path.parent, clip['path']).resolve())
             if media_type == 'video':
+                if 'blur' in clip:
+                    box = clip['blur']
+                    require(isinstance(box, list) and len(box) == 4 and all(type(v) is int for v in box),
+                            'Subtitle blur requires a pixel box')
+                    x, y, bw, bh = box
+                    require(x >= 0 and y >= fh*.7 and bw > 0 and bh > 0 and x+bw <= fw and y+bh <= fh,
+                            'Subtitle blur outside the bottom of the footage band')
+                    require(bw*bh <= cfg['video']['footage']['max_subtitle_blur_ratio']*fw*fh,
+                            'Subtitle blur exceeds allowed area; crop or change source')
                 video_frames += b-a
                 require(type(clip.get('source_in_seconds')) in (int, float)
                         and math.isfinite(clip['source_in_seconds']) and clip['source_in_seconds'] >= 0,
@@ -420,10 +447,14 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
                 require(clip.get('speed', 1) == 1, 'Standard renderer requires speed=1; do not hide frame duplication')
                 source_a = clip['source_in_seconds']
                 source_b = source_a+(b-a)/fps
-                for old_a, old_b in used_ranges.get(source_key, []):
-                    require(min(source_b, old_b)-max(source_a, old_a) <= 1/fps or bool(clip.get('replay_reason')),
+                identity = clip.get('source_sha256') or source_key
+                for old_a, old_b in used_ranges.get(identity, []):
+                    reason = clip.get('replay_reason')
+                    detail = (clip.get('replay_purpose') == 'detail' and isinstance(reason, str)
+                              and reason.strip() and clip.get('claim_ids') and role == 'direct_evidence')
+                    require(min(source_b, old_b)-max(source_a, old_a) <= 1/fps + 1e-9 or detail,
                             'Same source interval repeated; do not reset a clip to pad duration')
-                used_ranges.setdefault(source_key, []).append((source_a, source_b))
+                used_ranges.setdefault(identity, []).append((source_a, source_b))
             else:
                 still_frames += b-a
                 still_segments += 1
@@ -454,7 +485,9 @@ def load_timeline(path: Path, verify_assets: bool = True) -> dict:
                     require(clip.get('intentional_text_reviewed') is True and bool(clip.get('claim_ids')),
                             'Information screenshot text and claims require explicit review')
             if verify_assets:
-                require(sha256(resolve(path.parent, clip['path'])) == clip.get('source_sha256'), 'Source hash changed')
+                if source_key not in digests:
+                    digests[source_key] = sha256(Path(source_key))
+                require(digests[source_key] == clip.get('source_sha256'), 'Source hash changed')
             cursor = b
         require(cursor == total, 'Clips do not cover body')
         require(video_frames > 0, 'Still images/screenshots may supplement but not replace all video footage')

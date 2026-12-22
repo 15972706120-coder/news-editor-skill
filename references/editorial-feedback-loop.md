@@ -63,6 +63,12 @@ python <SkillRoot>/scripts/editorial_contract.py check --stage ready --package <
 python <SkillRoot>/scripts/editorial_ledger.py --workspace <项目根/.news-editor-work> --db <项目根/.news-editor-work/editorial-ledger.sqlite> <command>
 ```
 
+开工和入库后以同一命令前缀运行 `inventory --output-root <输出根> --date YYYY-MM-DD`。新项目没有库时先核查输出目录，在第一次 `claim` 时建库。盘点只读，比对成片与台账中的文件哈希，不会猜测文件归属或补造验收。
+
+- `matched` 只计恰好匹配一个内容编号的文件。`UNREGISTERED_PATH` 表示有哈希但没有该路径登记，`BLOCKED_ON_DISK` 表示阻塞项已有文件，`UNTRACKED`、`AMBIGUOUS` 和 `CHANGED` 需逐条核原件与历史版本。
+- `missing` 和 `conflicts` 列出缺失文件和重复序号，`contiguous` 检查序号是否从 1 连续排列。`active` 依据数据库用于并发控制的状态列计算，`state_conflicts` 提示与详情不一致的条目。查 `show --content-id C` 的历史和工件，未核实前不改冲突项，不凭时间强退在制任务。
+- 本地入库命令写入 `delivery` 的路径、哈希、序号、验收记录与豁免，不等同平台操作。`LOCAL_DELIVERED` 可从 `draft` 开始修订，不能直接进入发布。全审入库后仍为 `WAITING_ACCEPTANCE`。已有交付的条目在 `prepare-publish` 时会再核对全审版本和输出文件。
+
 `claim --item <claim.json>` 输入 content_id/run_id/event_id、claims[{id,text,kind,source}]、latest_material_at。claim.kind 为 fact/new/correction；同事件续报还需 editorial_review 记录语义增量/纠错判断。事实ID不能换含义，新ID同文本仍会被拦；已占位包括BLOCKED。新时间本身不等于新事实。
 
 | 命令 | 状态与证据 |

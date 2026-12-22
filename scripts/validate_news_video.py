@@ -236,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ffmpeg")
     parser.add_argument("--timeout", type=float, default=120, help="timeout in seconds for each media subprocess")
     parser.add_argument("--timeline", type=Path, help="production timeline JSON; enables all production machine checks")
+    parser.add_argument("--internal-only", action="store_true", help="mark a technical replay ineligible for delivery")
     parser.add_argument('--assembly-report', type=Path,
                         help='Required with --timeline; binds this MP4 to the checked render and mix')
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
@@ -513,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
         "sha256": source_hash,
         "timeline_sha256": sha256_file(args.timeline) if timeline else None,
         "assembly_sha256": sha256_file(args.assembly_report) if assembly else None,
-        "diagnostic_only": bool(assembly and assembly.get('diagnostic')),
+        "diagnostic_only": args.internal_only or bool(assembly and assembly.get('diagnostic')),
         "file": str(source),
         "format": {
             "duration": container_duration,

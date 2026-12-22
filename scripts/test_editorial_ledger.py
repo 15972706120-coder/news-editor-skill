@@ -52,6 +52,25 @@ class EditorialLedgerTests(unittest.TestCase):
         self.error("NO_NEW_FACTS", self.ledger.claim, self.item("c2", text="价格 为１.５元", fid="new-id", kind="new"))
         self.assertEqual(1, len(self.ledger.show()))
 
+    def test_readonly_inventory_uses_real_capacity_and_flags_status_drift(self):
+        self.ledger.claim(self.item())
+        self.ledger.draft('c1', self.final)
+        self.ledger.connection.execute("UPDATE items SET status='BLOCKED' WHERE content_id='c1'")
+        day = self.work/'2026-12-17'
+        day.mkdir()
+        (day/'1.视频.mp4').write_bytes(self.final.read_bytes())
+        (day/'1.另一条.mp4').write_bytes(b'changed')
+        db = Ledger(self.db, self.work, readonly=True)
+        try:
+            data = db.inventory(self.work, day.name)
+            self.assertEqual((data['count'], data['matched'], data['active']), (2, 1, []))
+            self.assertEqual(data['state_conflicts'], ['c1'])
+            self.assertEqual(len(data['conflicts'][1]), 2)
+            self.assertIn('BLOCKED_ON_DISK', [x for f in data['files'] for x in f['flags']])
+        finally:
+            db.close()
+        self.error('STATE_CONFLICT', self.ledger.draft, 'c1', self.final)
+
     def test_content_id_overwrite_rejected(self):
         self.ledger.claim(self.item())
         self.error("ID_EXISTS", self.ledger.claim, self.item(event="other", text="different"))

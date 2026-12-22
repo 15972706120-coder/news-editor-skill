@@ -1,5 +1,5 @@
 {
-  "version": "2.1.5",
+  "version": "2.2.0",
   "status": "active",
   "_readme": "News-Editor 全部制作 FACT 的唯一机器事实源。文档只引用本文件、不复述其中的值；脚本直接读取。修改任何值只改这里。",
   "skill_update": {
@@ -301,11 +301,12 @@
       ]
     },
     "footage": {
+      "max_subtitle_blur_ratio": 0.2,
       "max_clips": 5,
       "min_clip_seconds": 1.6,
       "max_clip_seconds": 5.0,
       "transition": "cut",
-      "note": "镜头之间硬切；不叠加转场、不重复用同一时段、不变速凑时长"
+      "note": "镜头长度与总字数为样片参考，连续现场可完整保留。硬切且不重复、变速或用通用镜头补时。字幕局部模糊按实拍带面积计算。"
     },
     "still_media": {
       "max_body_ratio": 0.3,

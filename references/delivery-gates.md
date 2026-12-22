@@ -11,6 +11,7 @@
 - `BLOCKED_AUDIO`：响度、真峰值、混音差值或尾音不合格。
 - `BLOCKED_TIMELINE`：实际帧数、字幕块、首尾帧或音画长度不合格。
 - `DRAFT_READY`：事实、素材、预览和草稿门通过，可以交用户评审，但尚未完成最终编码验收。
+- `LOCAL_READY` 仅限明确免听审或素材授权审核的本地交付，其余检查必须通过。免审范围与命令见[交付规范](delivery-contract.md)。入库后记 `LOCAL_DELIVERED`，不对外发布。
 - `FINAL_READY`：最终 MP4 的事实、视觉、声音、时间轴和交付记录全部通过。
 
 只有 `FINAL_READY` 可以使用“已完成”或“最终版”表述。任何 `BLOCKED_*` 都要给出失败项、证据和下一步，不能用文字版“通过报告”覆盖实际问题。
@@ -20,7 +21,7 @@
 - 按 [environment-setup.md](environment-setup.md) 完成所需工具预检；首次在新机器或升级后运行 `scripts/smoke_test_brief_pipeline.py`。
 - 每个主题使用独立工作目录；原素材只读，清理版、草稿、候选最终版和验收文件分离。
 - 工作文件放在 `<项目根>/.news-editor-work/YYYY-MM-DD/N.中文新闻短名/`，不得把下载素材、脚本、截图、缓存、工程、预览或 QA 文件直接写入输出区（根目录见 `config.json` 的 `output.root`）。
-- 输出目录固定为 `<输出根>/YYYY-MM-DD/N.中文新闻短名/`。只有通过 G0–G8 的 `FINAL_READY` 文件才能进入输出目录。
+- 输出目录固定为 `<输出根>/YYYY-MM-DD/`，只放带序号的 MP4。
 
 必需项失败时停在受影响节点，不在渲染中途反复试错。
 
@@ -43,7 +44,7 @@
 - 首轮不足时，只能在完整标题后增加地点、主体或“现场”等限定词；不能退化成宽泛关键词。
 - 若精确标题结果全部是主播、AI 主播、对镜口播或单一人脸近景，必须从 `fact-pack.md` 的受影响人群、地点、动作和办理流程生成 `scene_queries`，并登记为资料画面。
 
-首条查询不一致、无法追溯或没有合格素材且信息不适合纯图文形态时状态为 `BLOCKED_SOURCE`。
+首条查询不一致、无法追溯或没有合格素材且用户未要求图文时状态为 `BLOCKED_SOURCE`。
 
 ## G3｜素材身份与相关性门
 
@@ -64,7 +65,7 @@
 
 - `unrelated` 直接淘汰；其他产品、其他人物或其他事件不得替代新闻主体。
 - `archive`、`test`、`render`、`patent_diagram` 只能在确实支持正文且不会造成身份误导时作为辅助画面。
-- `contextual_broll` 只能说明受影响人群、生活场景或办理流程，不得冒充事件现场、当事人或事实来源；只要时间轴里出现资料画面，片头就必须有免责小字。
+- `contextual_broll` 只能说明受影响人群、生活场景或办理流程，不得冒充事件现场、当事人或事实来源；说明只随对应镜头显示。用当前镜头的事实编号核对同一时段字幕，无交集时缩剪或换镜头，不能添加无依据的编号来通过检查。
 - `first_hand_quote` 必须是当事方或目击者原话，字幕逐句对照事实包；只有它可以保留源字幕与原声。
 - 主播、主持人、演播室口播者、AI 播报人员和对镜口播片段不得进入最终时间轴，也不得作为封面。普通人物 `face_dominant=true` 的单段最长 1.5 秒，合计不超过正文画面的 20%。
 - 评论截图浮层最多一个（时长见 config），只作讨论氛围；字幕与标题不得把评论内容写成事实。
@@ -103,7 +104,7 @@
 - 正文实拍带与字幕区的边界由锁定 JSON 和当前文案堆叠计算；封面几何单独执行 config 的放大倍率上限，正文片段执行锁定 JSON 的 `media_quality`；两者均须人工确认没有明显失焦、压缩块或运动模糊。
 - 含静态素材的时间轴须确认 render 报告的 `still_motion_supersample` 不低于 config `video.still_media.motion_supersample`。
 - `timeline.json` 通过 `production_contract.py`：字幕块从第 1 帧起连续覆盖全片；每块停留不低于声明的阅读下限，且声明值不低于 config 的阅读公式；素材片段连续覆盖全片；`timing` 记录完整；`edit-plan.md` 保留编辑判断。
-- 总时长在 config 的快讯区间内；超区间时有明确的延长授权记录，且不超过硬上限。
+- 片长可以短于常规参考范围。超过常规上限须记录延长授权且不得超过硬上限。
 - 对最终编码 MP4 使用完整解码或 `ffprobe -count_frames` 取得实际帧数；必须与 `total_frames` 完全相等，禁止用“容器时长 × 帧率”推算。
 - 抽查第 0 帧、第 1 帧、每个字幕块到达帧、每个镜头切点前后、最后三帧。第 0 帧为封面，第 1 帧直接进入正片。字幕在到位帧和片尾最后一帧必须完整显示：分板取的是到位之后的帧，看不到到位当帧的空白，须用 `scripts/caption_continuity.py` 逐帧核对。
 - 视频与音频尾部都须完整，误差不超过一帧；较长音轨不得掩盖视频尾部缺帧。
@@ -166,4 +167,4 @@ python scripts/validate_news_video.py <final.mp4> --timeline <timeline.json> --a
 
 素材清单和交付文档不得记录浏览器 profile 绝对路径、登录态有效期、Cookie、会话 ID、临时签名链接或其他运行时凭据。
 
-所有门通过后把状态写为 `FINAL_READY`，再执行输出：日期目录直接保存带 `1.` 起连续序号的成品 MP4，独立封面保留在工作区。运行 `scripts/check_output_layout.ps1`（输出根目录缺省从 config.json 读取）后必须通过目录结构检查。发布时 `acceptance.json.review` 还必须明确 `muted_reading=passed` 与 `voiced_playback=passed`；未执行记录 not_checked。执行脚本与证据结构见 [可执行制作链路](executable-production.md)。事实、四时间、表达与当前工件还须通过[编辑记录门](editorial-feedback-loop.md)。
+仅本地交付的豁免项以实际用户指令为准，未审不写通过。所有门通过后把状态写为 `FINAL_READY`，再执行输出：日期目录直接保存带 `1.` 起连续序号的成品 MP4，独立封面保留在工作区。运行 `scripts/check_output_layout.ps1`（输出根目录缺省从 config.json 读取）后必须通过目录结构检查。发布时 `acceptance.json.review` 还必须明确 `muted_reading=passed` 与 `voiced_playback=passed`；未执行记录 not_checked。执行脚本与证据结构见 [可执行制作链路](executable-production.md)。事实、四时间、表达与当前工件还须通过[编辑记录门](editorial-feedback-loop.md)。

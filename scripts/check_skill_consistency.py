@@ -34,10 +34,11 @@ BANNED_PATTERNS = [
     (re.compile(r"x=\d+,\s*y=\d+"), "WARN", "坐标复述：FACT 只允许存在于 config.json 与锁定 JSON；人读镜像仅限 locked-layout-validation.md"),
     (re.compile(r"Chinese \(Mandarin\)_"), "WARN", "音色 ID 复述：默认值只存在于 config.json；API 说明文档 minimax-tts.md 除外"),
     (re.compile(r"render_locked_news|mix_news_audio|smoke_test_mixed_renderer"), "WARN", "脚本已由 render_news_brief.py / mix_timeline_audio.py / smoke_test_brief_pipeline.py 取代"),
+    (re.compile(r"片头就必须有免责小字|没有素材但信息.*用纯图文形态|总时长在 config 的快讯区间内"), "FAIL", "旧版资料说明、无素材回退或时长约束"),
 ]
 EXEMPT_FILES = {  # 相对 ROOT 的文件 → 豁免的 (模式序号) 集合
     "scripts/check_environment.ps1": {1},  # edge-tts 已降级为 legacy 非必需检查，保留兼容
-    "scripts/check_skill_consistency.py": {0, 2, 4, 5, 6, 7},  # 检查器自身的模式定义字符串
+    "scripts/check_skill_consistency.py": {0, 2, 4, 5, 6, 7, 8},  # 检查器自身的模式定义字符串
     "scripts/minimax_tts.py": {6},  # config 缺失时的内置兜底音色（防御性编程）
 }
 # FACT 复述的合法位置（模式序号 → 允许出现的文件集合，均为相对 ROOT 路径）
@@ -178,9 +179,10 @@ def check_config(issues: list) -> None:
         config_pos = skill_text.find("## 当前默认配置")
         if gate_pos < 0 or config_pos < 0 or gate_pos > config_pos:
             issues.append(("FAIL", "SKILL.md", "版本启动门必须位于当前配置和所有任务动作之前"))
-        for required_phrase in ("CHILD_CONTEXT_READY", "subagent-orchestration.md", "orchestration_contract.py"):
+        for required_phrase in ("CHILD_CONTEXT_READY", "subagent-orchestration.md", "orchestration_contract.py",
+                                "build_brief.py", "inventory", "LOCAL_DELIVERED", "publish_news_output.ps1"):
             if required_phrase not in skill_text:
-                issues.append(("FAIL", "SKILL.md", f"缺少子智能体编排入口: {required_phrase}"))
+                issues.append(("FAIL", "SKILL.md", f"缺少流程入口: {required_phrase}"))
     required_orchestration_files = (
         ROOT / "references/subagent-orchestration.md",
         ROOT / "scripts/orchestration_contract.py",
@@ -196,6 +198,9 @@ def check_config(issues: list) -> None:
                 issues.append(("FAIL", "scripts/ensure_latest_skill.ps1", f"缺少子版本证明字段: {required_phrase}"))
     if not str(data.get("output", {}).get("root", "")):
         issues.append(("FAIL", "config.json", "output.root 为空"))
+    ratio = data.get("video", {}).get("footage", {}).get("max_subtitle_blur_ratio")
+    if type(ratio) not in (int, float) or not 0 < ratio <= 0.2:
+        issues.append(("FAIL", "config.json", "字幕模糊面积上限须大于零且不高于用户要求的 20%"))
     lock = data.get("layout", {}).get("active_lock_file", "")
     if lock and not (ROOT / lock).exists():
         issues.append(("FAIL", "config.json", f"layout.active_lock_file 指向的文件不存在: {lock}"))

@@ -2,6 +2,18 @@
 
 资讯快讯用随包的 `render_news_brief.py` 渲染，`mix_timeline_audio.py` 混音，`validate_news_video.py` 机器验收，`extract_layout_proof.py` 出分板证据。四者只读同一个 `timeline.json` 和 `config.json` 引用的锁定版式；不另行手填一套时长、字幕帧位或坐标。
 
+## 日常制作入口
+
+完成 `facts`、`feasible`、分镜预览与文案对应检查后，先登记 `presentation` 和 `review.copy_media_consistency`。使用项目工作区路径运行以下命令。macOS 可用 `python3`。
+
+```text
+python scripts/build_brief.py <工程/timeline.json> --package <工程/editorial.json>
+```
+
+- 默认从时间轴同目录读取 `editorial.json`。先校验来源、角色、时间轴、字幕、事实编号和音频输入，再并行渲染与混音。合成后并行检查字幕连续性与成片，生成分板和最终编辑绑定报告。输出 JSON 含视频、封面、报告路径和各步骤状态。`DRAFT_READY` 交给编辑复核，不写入交付区。
+- 产物在时间轴旁的 `build/<指纹>/`。相同输入重新执行时复核阶段脚本、参数与全部产物的哈希，`reused` 表示复用，`built` 表示本次生成。失败时看相应目录的 `error.log`。输入或依赖变化会重建，`--fresh` 强制重做并保留原产物。
+- `--technical-only` 仅供历史工程技术排查，机器报告带诊断标识，不能入库。只有用户明确要求图文时才传 `--allow-text`。后文分步命令用于预览、定位故障与独立调试。
+
 ## 1. 一个时间轴，其他节点只读
 
 `timeline.json` 使用 `schema_version=2`。帧号从零开始；所有区间为全局半开区间 `[start_frame,end_frame)`，不能把秒数和全局帧号混用。视频规格来自 config，固定版式来自其中引用的 lock。
@@ -27,7 +39,9 @@
 
 视频片段（`clips`，仅视频形态）：
 
-- `media_type=video`：`path, source_sha256, source_in_seconds, start_frame, end_frame, crop, supports_claim, footage_role, keeps_source_subtitles, use_original_sound`。片段必须从第 1 帧起连续覆盖到片尾；`crop` 是源像素坐标 `[x,y,w,h]`，渲染器将同一区域用于实拍带和模糊背景。速度固定为 1，不为补时长重复或慢放片段；确因新闻信息需要复用时记录 `replay_reason` 并确保不会误导。
+- `media_type=video`：`path, source_sha256, source_in_seconds, start_frame, end_frame, crop, supports_claim, footage_role, keeps_source_subtitles, use_original_sound`。片段必须从第 1 帧起连续覆盖到片尾；`crop` 是源像素坐标 `[x,y,w,h]`，渲染器将同一区域用于实拍带和模糊背景。速度固定为 1，不为补时长重复或慢放片段；同一个视频即使换文件名也按内容哈希检查。只有回看直接证据中具体细节时才能显式写 `replay_purpose=detail`、`replay_reason` 和 `claim_ids`，不得用作填充。
+- 逐镜填写 `claim_ids`，须在该素材已审核的事实编号中。旧片未填时用素材对应编号。资料镜头须与同时段至少一块字幕共享已核实的事实，并由编辑确认相关。说明随镜头起止帧显示，渲染报告在 `disclaimer_frame_ranges` 留存半开区间。
+- 局部字幕模糊框不得超过 `video.footage.max_subtitle_blur_ratio` 规定的实拍带面积。背景从最终裁切画面中排除该字幕区域，仍须查看每段上下背景。
 - `footage_role`：`direct_evidence`（事件现场、当事方、官方画面）、`contextual_broll`（资料画面，须配免责小字）、`first_hand_quote`（当事方或目击者原话）。只有 `first_hand_quote` 可以 `keeps_source_subtitles=true`，且必须有 `quote_reviewed=true` 与 `claim_ids`。
 - `use_original_sound=true` 仅允许在 `original_bgm` 模式下的 `first_hand_quote` 片段；其他模式和其他角色都必须为 false。
 - 可选 `blur=[x,y,w,h]`：仅用于等比铺满后**实拍带局部坐标**里的底部字幕，不能填整张画布坐标；必须实际检查原字不可辨及边缘。
@@ -52,7 +66,7 @@
 
 `load_timeline(path, verify_assets=True)` 是渲染、混音、验收共用的入口。任何文案、素材、WAV、帧位变化都会使旧证据失效。
 
-## 3. 正常执行命令
+## 3. 分步预览和调试
 
 先完成版本门、环境预检、事实与素材审核。连续生产从 [编辑台账与效果反馈](editorial-feedback-loop.md) 的事件占位开始；每条事实包先通过 editorial_contract 的 facts 阶段，素材与封面探针通过 feasible 阶段后才渲染（配音模式才调用 TTS）。标准渲染适配器需要 Python/Pillow、批准的字体与 FFmpeg/FFprobe。
 
@@ -113,10 +127,12 @@ python scripts/minimax_tts.py --text-file <block.txt> --page-id <block-id> --out
   "cover_sha256": "独立封面哈希",
   "machine_report": "qa.json",
   "machine_report_sha256": "验收报告哈希",
-  "review": {"visual": "passed", "audio": "passed", "facts": "passed", "muted_reading": "passed", "voiced_playback": "passed"}
+  "review": {"visual": "passed", "audio": "passed", "rights": "passed", "facts": "passed", "muted_reading": "passed", "voiced_playback": "passed"}
 }
 ```
 
 示例不是默认通过值；只有实际看过分板/到达帧/切点/手机预览、听过最终音轨、核过事实并完成全部 G0–G8 才能填写。`muted_reading` 和 `voiced_playback` 分别对应手机尺寸正常速度的静音阅读与带声音播放；默认模式下前者就是观众的真实观看方式，必须确认每个字幕块读得完。未做写 not_checked 并停止发布。`publish_news_output.ps1` 必须同时传 `-CoverTitle <封面主标题>`、`-CoverSubtitle <封面副标题>`、`-AcceptanceReport` 和 `-EditorialReport`，脚本以“序号.主标题，副标题”命名最终 MP4，并核对标题、当前成片/封面哈希、机器检查范围、诊断标记和人工门。先按 [编辑反馈](editorial-feedback-loop.md) 运行 ready 阶段检查，生成 editorial-report.json；acceptance.content_id 必须相同且 editorial_report_sha256 为当前报告哈希。
+
+仅本地且用户明确免审时，使用[本地交付记录和命令](delivery-contract.md)中的 `LOCAL_READY` 分支，不套用全审示例。
 
 维护开发与生产启动区分：先在实际安装版完成 GitHub 版本门，记录开发基线；隔离开发工作树上的修复、测试不会中途再次拉取覆盖代码。新生产任务仍严格从 GitHub 最新版启动。
