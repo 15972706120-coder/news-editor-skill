@@ -548,6 +548,8 @@ class PublicationPacingGate(unittest.TestCase):
         fixture.t['cover'].update(headline='测试新闻', subline='测试副标题')
         fixture.ready()
         self.tmp = fixture.tmp; self.root = fixture.root
+        # Cleanup runs in reverse order. Windows needs all SQLite handles closed first.
+        self.addCleanup(self.tmp.cleanup)
         self.video = fixture.video; self.cover = fixture.cover; self.editorial = fixture.report
         machine = {'passed': True, 'diagnostic_only': False, 'validation_scope': 'production_machine_checks',
                    'sha256': sha256(self.video), 'timeline_sha256': sha256(fixture.timeline)}
@@ -558,8 +560,6 @@ class PublicationPacingGate(unittest.TestCase):
                            'video_sha256': sha256(self.video), 'cover_sha256': sha256(self.cover),
                            'machine_report': 'qa.json', 'machine_report_sha256': sha256(self.qa),
                            'review': {k: 'passed' for k in ('visual', 'audio', 'facts', 'muted_reading', 'voiced_playback')}}
-
-    def tearDown(self): self.tmp.cleanup()
 
     def prepare_ledger(self, local=False):
         from editorial_ledger import Ledger
@@ -677,7 +677,7 @@ class PublicationPacingGate(unittest.TestCase):
         self.assertEqual(list((self.root/'delivery'/'2026-09-07').iterdir()), [])
         self.assertNotIn('delivery', ledger.show('p1'))
 
-    def test_replacement_rollback_restores_previous_title_and_bytes(self):
+    def test_replacement_rollback_restores_previous_bytes(self):
         ledger = self.prepare_ledger(local=True)
         result = self.invoke(dry_run=False, local=True)
         self.assertEqual(result.returncode, 0, result.stderr)
