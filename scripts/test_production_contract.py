@@ -736,10 +736,10 @@ class OutputLayoutTests(unittest.TestCase):
             (day/'2.成都住宿提醒，不得借涨价毁约.mp4').write_bytes(b'two')
             command = ['pwsh', '-NoProfile', '-File', str(Path(__file__).with_name('check_output_layout.ps1')),
                        '-OutputRoot', str(root)]
-            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            result = subprocess.run(command, capture_output=True, encoding='utf-8', timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             (day/'2.另一条新闻，结果已公布.mp4').write_bytes(b'duplicate')
-            result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+            result = subprocess.run(command, capture_output=True, encoding='utf-8', timeout=30)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('SEQUENCE_GAP', result.stdout)
 
