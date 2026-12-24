@@ -33,13 +33,17 @@ pwsh -NoProfile -File '<SkillRoot>/scripts/ensure_latest_skill.ps1' -RunId '<本
 
 ## 制作顺序
 
+多条任务按单条循环交付。可以在开工前集中盘点热点和保留备选，但每次只认领一个主题。把这一条的素材、剪辑、质检和本地入库走完，核对编号、文件哈希和台账后，**立即向用户交付这一条的可点击 MP4 链接、事实来源和审核状态，再认领下一条**。定时运行同样逐条更新；会话支持中途通知时使用中途通知，否则用带成片链接的进度消息。每条发送后继续制作，无需等用户回复或平台发布授权。每日汇总用于回顾已经逐条交付的结果。
+
+一条确实无法交付时，先登记阻塞原因并保留工件、释放在制名额，再处理下一条合格候选。草稿、仅有机器报告、等候本地入库和阻塞条目均不计入成片交付数。单条内可并行渲染和混音。
+
 1. **盘点再选题。** 有台账先运行 `editorial_ledger.py inventory`，对照日期目录、在制任务及历史事实。用具体主体、地点、事件和进展识别同题异名，不能只比标题或事件 ID。无实质增量不重做。旧记录冲突按证据单独处理，继续可独立完成的条目。
 2. **比较当下热度。** 以北京时间最近 24 小时为主。要求热门社会新闻时，开工前刷新多个平台社会类高位话题，记录榜单、时间、排名和未选高热事件的具体原因。榜单只用作发现线索。先过红线，再按 S/A/B 比较热度、人物、反常事实、结果、公共价值与画面条件。普通政策和旧清单不自动排前。按配置保留去重候选和推荐，数量不足时如实说明。
 3. **确认事实再占位。** 按[编辑记录与台账](references/editorial-feedback-loop.md)核对事件、拍摄、来源发布及最新进展时间。核心事实双独立可靠来源交叉验证，纳入存在的原始通报或当事方原始发布。按账号约定，国家级媒体不作发现来源、原始信息源和交付链接。保留限定词、数字、单位、归属和隐私边界。用 `claim` 占位，完成 `editorial.json` 的 `facts` 检查。每条开始前刷新事实和台账，按配置限制在制数。
 4. **先看素材和封面。** 首装、基础工具升级及完整制作前读[运行环境](references/environment-setup.md)，执行 `scripts/check_environment.ps1`。按节点处理缺失依赖。抖音第一条查询用规范化原始信息标题，经 agent-browser、规范化视频页、yt-dlp、FFprobe/FFmpeg 下载体检。失败或同节点连续两次无进展时读[素材恢复手册](references/douyin-news-footage-pipeline.md)。改用同事件可追溯来源或从事实包扩展具体场景，不绕过访问限制。完成实拍带首中末帧、源时间码、封面候选和 `feasible` 检查再定稿。
 5. **按有效画面写稿。** 执行[画面与声音](references/visual-audio-template.md)、[封面](references/cover-platform-layout-v3.md)和[锁定版式](references/locked-layout-validation.md)。只维护一份 `timeline.json`。默认 `bgm_only`，原话具有新闻价值时用 `original_bgm`，用户要求配音才走 `tts_bgm` 和 [MiniMax](references/minimax-tts.md)。配音凭据只在实际需要时检查。
 6. **预览后合成。** 按[可执行链路](references/executable-production.md)核对缩略图、目标裁切、文字和平台叠层。运行 `python scripts/build_brief.py <timeline.json> --package <editorial.json>`。渲染与混音并行，合成后检查连续性、解码、响度和分板。失败时据错误修复该节点，原命令续跑。`DRAFT_READY` 只表示可复核，`TECHNICAL_ONLY` 仅供测试。
-7. **逐条验收入库。** 执行[质量门 G0–G8](references/delivery-gates.md)。以实际编码的 MP4 和单独封面为准，查看第 0 帧封面、第 1 帧正片、字幕到达、切点前后、末帧和手机叠层。核对每段画面、事实、静音阅读、声音及哈希。技术通过不能代替人工判断。将当前成片登记为 `draft`，按下方路径入库，运行 `scripts/check_output_layout.ps1` 并复查台账。
+7. **逐条验收入库。** 执行[质量门 G0–G8](references/delivery-gates.md)。以实际编码的 MP4 和单独封面为准，查看第 0 帧封面、第 1 帧正片、字幕到达、切点前后、末帧和手机叠层。核对每段画面、事实、静音阅读、声音及哈希。技术通过不能代替人工判断。将当前成片登记为 `draft`，按下方路径入库，运行 `scripts/check_output_layout.ps1` 并复查台账，随即发送这一条的交付消息。
 
 ## 剪辑时的取舍
 

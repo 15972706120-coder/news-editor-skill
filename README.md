@@ -6,7 +6,7 @@
 
 按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕制作竖屏成片。按有效素材与阅读节奏确定时长，按日期编号入库。
 
-[![Version](https://img.shields.io/badge/version-2.2.0-00DCE6?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.2.1-00DCE6?style=flat-square)](VERSION)
 ![Status](https://img.shields.io/badge/status-active-2EA44F?style=flat-square)
 ![Canvas](https://img.shields.io/badge/canvas-1080%C3%971920-FFD400?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS-0078D4?style=flat-square)
@@ -30,7 +30,7 @@ News-Editor 是一个面向 Codex 与兼容 Agent 平台的新闻短视频生产
 - 人物故事、社会民生、手机数码风险、消费维权、放假办理等资讯快讯；
 - 用户明确要求采用纯图文形态的政策更新、时间表、清单；
 - 已有视频、文案或参考样式的二次剪辑；
-- 多主题批量生产与子智能体协作。
+- 多主题逐条制作、质检和交付，同一条内可并行执行独立步骤。
 
 ## 核心功能
 

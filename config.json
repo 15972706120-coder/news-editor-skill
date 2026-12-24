@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "status": "active",
   "_readme": "News-Editor 全部制作 FACT 的唯一机器事实源。文档只引用本文件、不复述其中的值；脚本直接读取。修改任何值只改这里。",
   "skill_update": {
@@ -39,7 +39,7 @@
     "package_schema": "news-editor-editorial/v1",
     "report_schema": "news-editor-editorial-report/v1",
     "ledger_filename": "editorial-ledger.sqlite",
-    "max_in_progress_topics": 2,
+    "max_in_progress_topics": 1,
     "requested_count_is_upper_limit": true,
     "dedup_policy": "同事件无新增事实阻断；事务占位覆盖在制、草稿、已验收、已发布与阻塞；纠错和实质进展可继续，语义必须编辑核查",
     "cooldown_policy": "提示，不以统一事件/题材时限否决实质进展或必要纠错",
