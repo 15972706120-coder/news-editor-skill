@@ -44,7 +44,7 @@ pwsh -NoProfile -File '<SkillRoot>\scripts\ensure_latest_skill.ps1' `
 
 ### Phase 0｜根任务建档
 
-根 Agent 完成版本门、建立工作区、记录用户硬约束、在制主题与每个文件的唯一写入者。下一条开工前刷新台账、事实和素材可行性；数量 N 是合格交付上限，暂不制作的题目保留为可替换候选。交付：`run-manifest.json`、每个主题的 `project-brief.md`；只为实际派发的子任务创建角色任务包。
+根 Agent 完成版本门、建立工作区、记录用户硬约束、在制主题与每个文件的唯一写入者。下一条开工前刷新台账、事实和素材可行性；明确要求制作的数量 N 是合格交付目标，暂不制作的题目保留为可替换候选。交付：`run-manifest.json`、每个主题的 `project-brief.md`；只为实际派发的子任务创建角色任务包。
 
 ### Phase 1｜事实锁定
 

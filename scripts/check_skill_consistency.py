@@ -134,7 +134,7 @@ def check_config(issues: list) -> None:
         if orchestration.get(key) != expected:
             issues.append(("FAIL", "config.json", f"orchestration.{key} 必须为 {expected!r}"))
     feedback = data.get("editorial_feedback", {})
-    for key, expected in {"package_schema":"news-editor-editorial/v1", "report_schema":"news-editor-editorial-report/v1", "requested_count_is_upper_limit":True}.items():
+    for key, expected in {"package_schema":"news-editor-editorial/v1", "report_schema":"news-editor-editorial-report/v1", "requested_count_policy":"target_with_verified_delivery"}.items():
         if feedback.get(key) != expected:
             issues.append(("FAIL", "config.json", f"editorial_feedback.{key} 必须为 {expected!r}"))
     if type(feedback.get("max_in_progress_topics")) is not int or feedback["max_in_progress_topics"] < 1:

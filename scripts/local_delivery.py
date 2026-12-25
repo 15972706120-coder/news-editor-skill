@@ -117,6 +117,9 @@ def deliver(args):
     try:
         with ledger.transaction():
             item = ledger._get(cid)
+            if item.get('batch'):
+                ensure(item['batch']['date'] == args.date and item['batch']['output_root'] == str(root),
+                       'Date or destination differs from the reserved batch')
             ledger._state(item, {'DRAFT', 'QA'} if args.local_only else {'WAITING_ACCEPTANCE'})
             ensure(event == item['event_id'] and ledger._current_final(item) == digest, 'Ledger event or final differs')
             if not args.local_only:

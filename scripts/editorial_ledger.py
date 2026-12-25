@@ -222,7 +222,87 @@ class Ledger:
                 f"in-progress topic limit reached ({self.max_in_progress}); finish or block existing work")
         return {"max_in_progress": self.max_in_progress, "limit_source": self.limit_source}
 
-    def claim(self, request):
+    @staticmethod
+    def batch_spec(name, day, target, output_root):
+        require(isinstance(name, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", name),
+                "INVALID_BATCH", "stable batch name required")
+        try:
+            require(date.fromisoformat(day).isoformat() == day, "INVALID_DATE", "expected YYYY-MM-DD")
+        except (TypeError, ValueError):
+            raise LedgerError("INVALID_DATE", "expected YYYY-MM-DD")
+        require(type(target) is int and target > 0, "INVALID_BATCH", "positive target required")
+        require(output_root, "INVALID_BATCH", "output root required")
+        return dict(name=name, date=day, target=target, output_root=str(Path(output_root).expanduser().resolve()))
+
+    def batch_check(self, batch):
+        """Rebuild progress from delivery evidence. Never count by directory size."""
+        day, root = batch["date"], Path(batch["output_root"])
+        inventory = self.inventory(root, day)
+        files = {f["name"]: f for f in inventory["files"]}
+        conflicts = {n for group in inventory["conflicts"].values() for n in group}
+        sent, pending, resume, repair, blocked = [], [], [], [], []
+        for item in self.show():
+            tag = item.get("batch") or {}
+            if (tag.get("name"), tag.get("date")) != (batch["name"], day):
+                continue
+            require(tag == batch, "BATCH_CONFLICT", "target or output root changed within batch")
+            cid, status = item["content_id"], item["status"]
+            delivery = item.get("delivery") or {}
+            notification = item.get("notification") or {}
+            if "conflicting_detail_status" in item:
+                repair.append(cid)
+            elif status == "BLOCKED":
+                blocked.append(cid)
+            elif status in ACTIVE_STATES or (status == "WAITING_ACCEPTANCE" and not delivery):
+                resume.append(cid)
+            else:
+                path = Path(delivery.get("path") or "")
+                f = files.get(path.name)
+                digest = delivery.get("sha256")
+                if (not f or f["flags"] or path.name in conflicts or path.is_symlink()
+                        or path.parent.resolve() != root / day or delivery.get("date") != day
+                        or not path.name.startswith(f"{delivery.get('sequence')}.")
+                        or f["owners"] != {cid: status} or f["sha256"] != digest
+                        or (item.get("final") or {}).get("sha256") != digest
+                        or status not in {"LOCAL_DELIVERED", "WAITING_ACCEPTANCE",
+                                          "PENDING_AUTHORIZATION", "PENDING_PUBLISH", "PUBLISHING", "PUBLISHED"}
+                        or delivery.get("status") not in {"FINAL_READY", "LOCAL_READY"}):
+                    repair.append(cid)
+                elif notification.get("sha256") == digest and notification.get("path") == str(path):
+                    sent.append(cid)
+                else:
+                    pending.append(dict(content_id=cid, path=str(path), sha256=digest))
+        remaining = batch["target"] - len(sent)
+        action = ("REPAIR" if repair or remaining < 0 else "NOTIFY" if pending else
+                  "RESUME" if resume else "COMPLETE" if not remaining else
+                  "BUSY" if len(inventory["active"]) >= inventory["capacity"] else "CONTINUE")
+        return dict(batch=batch, action=action, delivered=len(sent), remaining=max(remaining, 0),
+                    sent=sent, pending=pending, resume=resume, repair=repair, blocked=blocked,
+                    active=inventory["active"])
+
+    def _batch_slot(self, batch):
+        # Called inside the same immediate transaction as claim/resume.
+        state = self.batch_check(batch)
+        require(state["action"] == "CONTINUE", "BATCH_" + state["action"],
+                "run batch-check before claiming another topic")
+
+    def notified(self, content_id, digest, evidence):
+        """Record operator evidence after sending. This does not send a message."""
+        with self.transaction():
+            item = self._get(content_id)
+            require(item.get("batch"), "INVALID_BATCH", "not a batch item")
+            state = self.batch_check(item["batch"])
+            if content_id in state["sent"] and item["notification"]["sha256"] == digest:
+                return item["notification"]
+            require(any(p["content_id"] == content_id and p["sha256"] == digest for p in state["pending"]),
+                    "NOT_DELIVERED", "no matching verified local delivery awaiting notification")
+            record = dict(sha256=digest, path=item["delivery"]["path"],
+                          evidence=nonempty(evidence, "notification evidence"), at=now())
+            item["notification"] = record
+            self._save(item, "notified", record)
+            return record
+
+    def claim(self, request, batch=None):
         require(isinstance(request, dict), "INVALID_INPUT", "item must be an object")
         identifiers = {k: nonempty(request.get(k), k) for k in ("content_id", "event_id", "run_id")}
         claims = request.get("claims")
@@ -254,6 +334,9 @@ class Ledger:
             if existing:
                 require(any(c["kind"] in {"new", "correction"} for c in novelty), "EDITORIAL_REVIEW_REQUIRED", "same-event novelty must be marked new or correction")
                 nonempty(request.get("editorial_review"), "editorial_review for semantic novelty/correction")
+            if batch is not None:
+                self._batch_slot(batch)
+                identifiers["batch"] = batch
             limit_record = self._capacity()
             at = now()
             item = dict(identifiers, status="IN_PROGRESS", claims=mapped, latest_material_at=material_at,
@@ -416,6 +499,8 @@ class Ledger:
         with self.transaction():
             item = self._get(content_id); self._state(item, {"BLOCKED"})
             require(run_id != item["run_id"], "NEW_RUN_REQUIRED", "resume requires a fresh run_id and its version gate")
+            if item.get("batch"):
+                self._batch_slot(item["batch"])
             status = item.get("resume_status", "IN_PROGRESS")
             if item.get("final"):
                 try:
@@ -543,7 +628,17 @@ def parser():
     p.add_argument("--db", required=True, help="explicit SQLite path inside workspace; no default data path")
     p.add_argument("--max-in-progress", type=int, help="explicit trial override of config editorial_feedback.max_in_progress_topics; recorded with claim/resume")
     sub = p.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("claim"); c.add_argument("--item", required=True)
+    for name in ("claim", "batch-check"):
+        c = sub.add_parser(name)
+        if name == "claim":
+            c.add_argument("--item", required=True)
+        else:
+            c.add_argument("--finish", action="store_true", help="exit 3 unless all deliveries were sent")
+        for flag in ("batch", "date", "output-root", "target"):
+            c.add_argument("--" + flag, required=name == "batch-check", type=int if flag == "target" else str)
+    c = sub.add_parser("notified")
+    for flag in ("content-id", "sha256", "evidence"):
+        c.add_argument("--" + flag, required=True)
     for name in ("draft", "qa-start", "qa", "accept", "authorize", "prepare-publish", "publish", "retry-publish", "block", "resume", "progress", "show"):
         c = sub.add_parser(name); c.add_argument("--content-id", required=name != "show")
         if name == "draft": c.add_argument("--final", required=True)
@@ -565,9 +660,19 @@ def main(argv=None):
     ledger = None
     try:
         args = parser().parse_args(argv)
-        ledger = Ledger(args.db, args.workspace, readonly=args.command in {"show", "reconcile", "inventory"}, max_in_progress=args.max_in_progress)
+        ledger = Ledger(args.db, args.workspace, readonly=args.command in {"show", "reconcile", "inventory", "batch-check"}, max_in_progress=args.max_in_progress)
         cid = getattr(args, "content_id", None)
-        if args.command == "claim": result = ledger.claim(read_json(args.item))
+        if args.command in {"claim", "batch-check"}:
+            spec = (args.batch, args.date, args.target, args.output_root)
+            batch = ledger.batch_spec(*spec) if any(v is not None for v in spec) else None
+            if args.command == "claim":
+                result = ledger.claim(read_json(args.item), batch)
+            else:
+                result = ledger.batch_check(batch)
+                if args.finish and result["action"] != "COMPLETE":
+                    print(json.dumps({"ok": False, "data": result}, ensure_ascii=False))
+                    return 3
+        elif args.command == "notified": result = ledger.notified(cid, args.sha256, args.evidence)
         elif args.command == "draft": result = ledger.draft(cid, args.final)
         elif args.command == "qa-start": result = ledger.qa_start(cid)
         elif args.command == "qa": result = ledger.qa(cid, args.evidence)

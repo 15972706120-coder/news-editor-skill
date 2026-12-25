@@ -6,7 +6,7 @@
 
 按账号实测的题材优先级筛选热点、核验事实、下载可追溯素材，套用锁定的“标题块＋实拍带＋滑入字幕”版式，以 BGM＋字幕制作竖屏成片。按有效素材与阅读节奏确定时长，按日期编号入库。
 
-[![Version](https://img.shields.io/badge/version-2.2.1-00DCE6?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.2.2-00DCE6?style=flat-square)](VERSION)
 ![Status](https://img.shields.io/badge/status-active-2EA44F?style=flat-square)
 ![Canvas](https://img.shields.io/badge/canvas-1080%C3%971920-FFD400?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS-0078D4?style=flat-square)
@@ -104,6 +104,8 @@ News-Editor
 `assets/references/v3-reference/` 里的三张版式参考图由 `scripts/build_layout_reference.py` 用示例文案和开放授权的真实视频帧渲染——封面按正式流程从素材帧截取，素材带是真实画面——分别对应上表第一、二、四行的形态。`scripts/smoke_test_brief_pipeline.py` 是内部测试，用脚本自己生成的合成素材重跑整条编码链，不依赖任何下载或样片文件，产物不是新闻成片。
 
 ## 制作与续做入口
+
+定时制作可使用[按批次续作与核对交付](references/batch-delivery.md)。独立任务各自计数，共用台账去重，逐条发送后登记。
 
 在实际安装目录完成版本核验、环境检查、选题占位、素材预览和文案核对后，执行 `python scripts/build_brief.py <timeline.json> --package <editorial.json>`。故障恢复重复执行同一命令，结果中的 `stages` 会列出重新生成与已校验复用的步骤。具体参数见[制作链路](references/executable-production.md)。
 
