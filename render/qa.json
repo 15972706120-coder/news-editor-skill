@@ -1,0 +1,378 @@
+{
+  "passed": true,
+  "status": "MACHINE_CHECKS_PASSED",
+  "validation_scope": "production_machine_checks",
+  "manual_review_required": true,
+  "final_ready": false,
+  "review_boundary": "Machine checks do not establish visual, factual, cover, or auditory approval. Review the final MP4 and separate cover; verify prominent-audio/BGM evidence before FINAL_READY.",
+  "sha256": "c653c4de09f7137a86e7026ecc507ce9579703488dad7ec240d3d79191f8feaf",
+  "timeline_sha256": "baafa7d3a4c5b911e54c356f9662b1383381fdaf8b7d73ad94072cd2894fb18e",
+  "assembly_sha256": "dbca998de1102f3c48f706b5d9682ec0ce915610b148fff00650261e6ecadf7c",
+  "diagnostic_only": true,
+  "file": "D:\\a\\_temp\\smoke\\smoke\\render\\candidate.mp4",
+  "format": {
+    "duration": 13.0,
+    "size": 7003968,
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2"
+  },
+  "video": {
+    "codec": "h264",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "duration": 13.0,
+    "decoded_frames": 390
+  },
+  "audio": [
+    {
+      "codec": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "duration": 13.0
+    }
+  ],
+  "loudness": {
+    "integrated_lufs": -13.23,
+    "true_peak_dbtp": -1.59,
+    "loudness_range_lu": 0.5,
+    "threshold_lufs": -23.23
+  },
+  "timeline": {
+    "source": "D:\\a\\_temp\\smoke\\smoke\\timeline.json",
+    "schema_version": 2,
+    "fps": 30,
+    "caption_blocks": [
+      {
+        "id": "b1",
+        "start_frame": 1,
+        "end_frame": 128,
+        "lines": [
+          "湖南一对情侣办酒席同居生子",
+          "始终未领证 分手后男方起诉女方",
+          "男方索要百余万元财物并争夺抚养权",
+          "还称二人只是同事关系"
+        ],
+        "timing": {
+          "information_task": "INTERNAL smoke-test fixture",
+          "reading_basis": "sample pacing",
+          "cut_reason": "next information point",
+          "reading_hold_seconds": 4.03
+        }
+      },
+      {
+        "id": "b2",
+        "start_frame": 128,
+        "end_frame": 221,
+        "lines": [
+          "衡阳中院二审维持原判",
+          "已满8岁的孩子自愿随母亲生活",
+          "男方按月支付抚养费"
+        ],
+        "timing": {
+          "information_task": "INTERNAL smoke-test fixture",
+          "reading_basis": "sample pacing",
+          "cut_reason": "next information point",
+          "reading_hold_seconds": 3.07
+        }
+      },
+      {
+        "id": "b3",
+        "start_frame": 221,
+        "end_frame": 390,
+        "lines": [
+          "判定吉普车归男方 房产双方各占一半",
+          "38万余元转账、彩礼不予返还",
+          "但以结婚为前提赠送的钻剑 判令女方返还"
+        ],
+        "timing": {
+          "information_task": "INTERNAL smoke-test fixture",
+          "reading_basis": "sample pacing",
+          "cut_reason": "next information point",
+          "reading_hold_seconds": 3.77
+        }
+      }
+    ],
+    "expected_caption_blocks": 3,
+    "cover_frames": 1,
+    "caption_block_frame_counts": [
+      127,
+      93,
+      169
+    ],
+    "expected_frames": 390
+  },
+  "checks": [
+    {
+      "name": "video_stream_count",
+      "actual": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "name": "audio_stream_count",
+      "actual": 1,
+      "expected": "<=1",
+      "passed": true
+    },
+    {
+      "name": "decode_errors",
+      "actual": "",
+      "expected": "",
+      "passed": true
+    },
+    {
+      "name": "decoded_video_present",
+      "actual": 390,
+      "expected": ">0",
+      "passed": true
+    },
+    {
+      "name": "frame_pts_complete",
+      "actual": 390,
+      "expected": 390,
+      "passed": true
+    },
+    {
+      "name": "frame_pts_start_zero",
+      "actual": 0.0,
+      "expected": "0 +/- 0.00013020833333333333",
+      "passed": true
+    },
+    {
+      "name": "frame_pts_strictly_increasing",
+      "actual": 0.03333299999999895,
+      "expected": "> 0",
+      "passed": true
+    },
+    {
+      "name": "frame_pts_cfr_interval",
+      "actual": {
+        "bad_frame_count": 0,
+        "first_bad_frames": []
+      },
+      "expected": {
+        "interval_seconds": 0.03333333333333333,
+        "tolerance_seconds": 0.00013020833333333333
+      },
+      "passed": true
+    },
+    {
+      "name": "frame_pts_timeline_grid",
+      "actual": {
+        "bad_frame_count": 0,
+        "first_bad_frames": [],
+        "last_pts": 12.966667
+      },
+      "expected": {
+        "pts_seconds": "frame_index / fps",
+        "tolerance_seconds": 0.00013020833333333333
+      },
+      "passed": true
+    },
+    {
+      "name": "video_codec",
+      "actual": "h264",
+      "expected": "h264",
+      "passed": true
+    },
+    {
+      "name": "pixel_format",
+      "actual": "yuv420p",
+      "expected": "yuv420p",
+      "passed": true
+    },
+    {
+      "name": "mp4_container",
+      "actual": "mov,mp4,m4a,3gp,3g2,mj2",
+      "expected": "mp4",
+      "passed": true
+    },
+    {
+      "name": "timeline_caption_block_intervals",
+      "actual": 3,
+      "expected": "contiguous [1,total_frames) coverage",
+      "passed": true
+    },
+    {
+      "name": "color_tags",
+      "actual": "bt709/bt709/bt709",
+      "expected": "bt709/bt709/bt709",
+      "passed": true
+    },
+    {
+      "name": "container_duration_seconds",
+      "actual": 13.0,
+      "expected": 13.0,
+      "passed": true
+    },
+    {
+      "name": "video_stream_duration_seconds",
+      "actual": 13.0,
+      "expected": 13.0,
+      "passed": true
+    },
+    {
+      "name": "width",
+      "actual": 1080,
+      "expected": 1080,
+      "passed": true
+    },
+    {
+      "name": "height",
+      "actual": 1920,
+      "expected": 1920,
+      "passed": true
+    },
+    {
+      "name": "fps",
+      "actual": 30.0,
+      "expected": 30,
+      "passed": true
+    },
+    {
+      "name": "audio_stream",
+      "actual": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "name": "audio_codec",
+      "actual": "aac",
+      "expected": "aac",
+      "passed": true
+    },
+    {
+      "name": "decoded_video_frames",
+      "actual": 390,
+      "expected": 390,
+      "passed": true
+    },
+    {
+      "name": "video_stream_duration_from_frames",
+      "actual": 13.0,
+      "expected": 13.0,
+      "passed": true
+    },
+    {
+      "name": "audio_sample_rate_hz",
+      "actual": 48000,
+      "expected": 48000,
+      "passed": true
+    },
+    {
+      "name": "audio_channels",
+      "actual": 2,
+      "expected": 2,
+      "passed": true
+    },
+    {
+      "name": "audio_video_duration_difference_seconds",
+      "actual": 0.0,
+      "expected": "<= 0.03333333333333333",
+      "passed": true
+    },
+    {
+      "name": "audio_stream_for_loudness",
+      "actual": 1,
+      "expected": ">=1",
+      "passed": true
+    },
+    {
+      "name": "integrated_loudness_lufs",
+      "actual": -13.23,
+      "expected": "-14.0 to -11.5",
+      "passed": true
+    },
+    {
+      "name": "true_peak_dbtp",
+      "actual": -1.59,
+      "expected": "<= -1.5",
+      "passed": true
+    },
+    {
+      "name": "qa_frame_extraction",
+      "actual": {
+        "extracted": 31,
+        "missing_frames": []
+      },
+      "expected": {
+        "requested": 31,
+        "missing_frames": []
+      },
+      "passed": true
+    },
+    {
+      "name": "input_unchanged_during_validation",
+      "actual": "c653c4de09f7137a86e7026ecc507ce9579703488dad7ec240d3d79191f8feaf",
+      "expected": "c653c4de09f7137a86e7026ecc507ce9579703488dad7ec240d3d79191f8feaf",
+      "passed": true
+    }
+  ],
+  "extracted_frames": [
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000000.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000001.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000007.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000012.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000013.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000047.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000064.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000093.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000094.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000127.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000128.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000129.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000133.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000134.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000149.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000174.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000203.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000204.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000220.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000221.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000222.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000226.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000227.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000253.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000302.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000303.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000305.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000346.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000387.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000388.png",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000389.png"
+  ],
+  "extracted_frame_sha256": {
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000000.png": "afad10ca910cf73f5ee5242ba728fdcbedd58f844f4d0e1adcd9e3aad9d3e6f4",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000001.png": "1a9b030daeaf31ed3f6a6107ae744a225fe54f10b9ee50af24ed6d336ef551ff",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000007.png": "15d99daff487d0ae6c73801118462d72beca3524f95542bbc4dfd6cf66d10101",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000012.png": "7ad8ff3490ea483923225555125a0dae0ba507cd1277791434d859b3b10ffd09",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000013.png": "17988b16b26efa2737558cfaf76abad246e13cf817e3bb15897c45d5a27a4022",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000047.png": "bb0c7db3e687b1d191d8eb7afb8cfd0804d1886a58275c3da61a18ad9305097f",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000064.png": "5478e76619bd2da634cb94a557f3246a6eab57db9df5a19781d9e47a26880416",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000093.png": "7d8d20559b4b59d7c9b74d9eca007384b7dde974aec346ae6520685dca90dad1",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000094.png": "d9d9105b87543d945e16cca1a5534876956b6c4efca76b2e29bccb1e3fbe3f91",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000127.png": "4cfb510524929f8bc7bfe0589eb8ac5ed19c384111bb5a99e2eee140d23c6d06",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000128.png": "0c898cfbdce4b664281bf41a0701519bc6f595d9ec3a5aa276154a211e010eef",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000129.png": "68cd273a09a8ad3b022c7634bfe0ecc41b220751969b503f83bab6b3f5ca9995",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000133.png": "9443c18f00fd994264d275ff550e7c75d79f808ebfc5b760426033c360920dfc",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000134.png": "cd16f3dfd8c8d9a9ec7cc7cfe86a7aa935a12f7aab6301630417e42d7022f821",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000149.png": "09a83e12c544d834890746bc8d096a7a9776048b231212f16f01bf1338776bc7",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000174.png": "504fbf464751ee7da6b999ca2462c8eb5282ea0162a50fd79af2a44a54708180",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000203.png": "317abd600152e1f9beddceabffacae48652eb5af88736932a704a6fbcad2cb95",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000204.png": "cd9b456ae4d51645fd0a559ebaabe08cfce843ebfd4dbd36b6b7c95479ede151",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000220.png": "88b74aa585686b0901d307188bd6d6629dbb90d3c546ddefbb10b7947685027e",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000221.png": "e8724403091c6db97d685b02e6bf14c70177d1230eecfa7c5a2047cae19056b4",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000222.png": "3a49a8c49ead1f69adc92ed7c1083effc70908a69e2dc63142db226464adbcab",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000226.png": "ac7f26a6ca5f9910f39f705173caebad01b7cd1065d5fbaf436b8aeb70030f29",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000227.png": "b307240e6cc81d5c5f5174e7f01bdf1c21eb9533256426c7a3ee6213a6a48fe4",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000253.png": "44e3ccc5ebdf36cf21fd4940b455d86964f9c91d24551e521cb49fe363eee9f6",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000302.png": "4de2188aa3aa5a30c8fe0f9d72c25968a594ac4976047785365c3b90b8b8dcff",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000303.png": "91373126bc2b9231e41cf088ab11c26e7ceeb7b47472f5e1a26426981e66c721",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000305.png": "283baa594d40c8676e7d81acc01a293ba3c1d522661b9d2f03af9861a9b9508d",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000346.png": "14e631f322aa5baebd192bfb5d4e28db9258de2d4a3b69beab16f5ea2c6f6be0",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000387.png": "bf910d2c068c516b39943792576eeed0fc81d7400b696d501834820dd9151288",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000388.png": "9dad08f3fe501476d66fde8b1150bfadeea916806b7836d1e480373837b4de45",
+    "D:\\a\\_temp\\smoke\\smoke\\render\\qa\\frame-000389.png": "06457239fb09732e877bdac0f7407a2cd55cd8c3870de0d6fb3658f1b040eb65"
+  },
+  "missing_extracted_frames": []
+}
